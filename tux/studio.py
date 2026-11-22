@@ -19,50 +19,130 @@ from tux import core  # noqa: E402
 from tux.wheel import show_in_folder  # noqa: E402
 
 APP_ID = 'io.github.tuxstudio.Studio'
-GROUP_COLOR = {'pdf': 'red', 'convert': 'orange', 'video': 'purple', 'audio': 'pink', 'image': 'green',
-               'doc': 'blue', 'archive': 'brown'}
 
-CSS = '''
-button.tool-card { border-radius: 18px; padding: 16px; background-color: var(--card-bg-color);
-  box-shadow: 0 1px 3px alpha(black, .08), 0 0 0 1px alpha(currentColor, .06);
-  transition: transform 180ms cubic-bezier(.2,.8,.2,1), box-shadow 180ms ease, background 180ms ease; }
-button.tool-card:hover { background-color: var(--card-bg-color); transform: translateY(-3px);
-  box-shadow: 0 10px 24px alpha(black, .14), 0 0 0 1px alpha(#ff8a1f, .55); }
-.tool-card:active { transform: scale(.98); }
-.tool-card.disabled { opacity: .55; }
-.tool-card .title { font-weight: 700; font-size: 1.02em; }
-.tool-card .desc { opacity: .65; font-size: .9em; font-weight: 400; }
-.bubble { border-radius: 14px; min-width: 46px; min-height: 46px; color: white; }
-.bubble.red { background: linear-gradient(135deg, #ff6b6b, #e5484d); }
-.bubble.orange { background: linear-gradient(135deg, #ffb35c, #ff7a00); }
-.bubble.purple { background: linear-gradient(135deg, #b18cff, #7c4dff); }
-.bubble.pink { background: linear-gradient(135deg, #ff8fc7, #e64980); }
-.bubble.green { background: linear-gradient(135deg, #5fd68a, #2b9a52); }
-.bubble.blue { background: linear-gradient(135deg, #6cb4ff, #2f74e0); }
-.bubble.brown { background: linear-gradient(135deg, #d4a373, #9c6644); }
-.bubble.big { min-width: 64px; min-height: 64px; border-radius: 20px; }
-.hero { font-size: 2em; font-weight: 800; letter-spacing: -0.02em; }
-.hero-sub { opacity: .65; }
-button.dropzone { border: 2px dashed alpha(currentColor, .22); border-radius: 22px; padding: 36px;
-  transition: all 200ms ease; background: alpha(currentColor, .02); }
-button.dropzone.compact { padding: 10px; }
-button.dropzone.compact .title-3 { font-size: 1em; }
-button.dropzone:hover, button.dropzone.drag { border-color: #ff8a1f; background: alpha(#ff8a1f, .08); }
-button.start-btn { background: linear-gradient(135deg, #ffa043, #ff6a00); color: white; font-weight: 700;
-  min-height: 48px; border-radius: 999px; padding: 0 36px; font-size: 1.08em; }
-button.start-btn:hover { filter: brightness(1.06); }
-button.start-btn:disabled { opacity: .45; }
-.preview { border-radius: 18px; background: alpha(currentColor, .05); }
-.rec-time { font-size: 3em; font-weight: 800; font-feature-settings: "tnum"; }
-button.rec-btn { -gtk-icon-size: 34px; min-width: 84px; min-height: 84px; border-radius: 999px; padding: 0;
-  background: #e5484d; color: white; transition: all 200ms ease; }
-button.rec-btn.recording { background: #2b2d38; animation: pulse 1.4s ease-in-out infinite; }
-@keyframes pulse { 0% { box-shadow: 0 0 0 0 alpha(#e5484d, .55); } 70% { box-shadow: 0 0 0 18px alpha(#e5484d, 0); }
-  100% { box-shadow: 0 0 0 0 alpha(#e5484d, 0); } }
-.pill-chip { border-radius: 999px; padding: 4px 12px; background: alpha(#ff8a1f, .15); color: #e86c00;
-  font-weight: 600; }
-progressbar > trough > progress { background: linear-gradient(90deg, #ffa043, #ff6a00); border-radius: 99px; }
-'''
+# kolory kategorii: (jaśniejszy, ciemniejszy) – gradienty w całej aplikacji
+PALETTE = {
+    'all': ('#ffb347', '#ff6a3d'), 'pdf': ('#ff7a7a', '#e5384f'), 'convert': ('#ffbe55', '#ff7a1a'),
+    'video': ('#b294ff', '#6d4aff'), 'audio': ('#ff8cc6', '#e0368a'), 'image': ('#45e0a0', '#0ea371'),
+    'doc': ('#68b8ff', '#2f6bff'), 'archive': ('#ffd36b', '#e0920a'),
+}
+CAT_GROUP = {'pdf': 'pdf', 'video': 'video', 'audio': 'audio', 'image': 'image', 'doc': 'doc', 'sheet': 'doc',
+             'slides': 'doc', 'subs': 'video', 'archive': 'archive'}
+FEATURED = ['p-compress', 'p-merge', 'v-convert', 'i-compress', 'to-word', 'i-edit']
+
+CSS = """
+@keyframes rise { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 alpha(#e5384f, .55); } 70% { box-shadow: 0 0 0 20px alpha(#e5384f, 0); }
+  100% { box-shadow: 0 0 0 0 alpha(#e5384f, 0); } }
+
+.hero { border-radius: 30px; padding: 34px 38px; color: white;
+  background: radial-gradient(circle at 85% 20%, alpha(white, .28), transparent 45%),
+              linear-gradient(120deg, #ff9a3d 0%, #ff5f8f 55%, #8b5cff 100%);
+  box-shadow: 0 22px 50px -24px alpha(#ff5f8f, .8); transition: all 250ms ease; }
+.hero.drag { box-shadow: 0 0 0 4px alpha(white, .8), 0 22px 50px -18px alpha(#ff5f8f, 1); }
+.hero .hero-title { font-size: 2.35em; font-weight: 800; letter-spacing: -0.03em; }
+.hero .hero-sub { font-size: 1.08em; opacity: .9; }
+.hero .penguin { -gtk-icon-shadow: 0 14px 28px alpha(black, .25); animation: pop 500ms cubic-bezier(.2,1.4,.4,1); }
+button.hero-btn { background: white; color: #e5541f; font-weight: 800; border-radius: 999px; padding: 10px 22px;
+  box-shadow: 0 8px 20px -8px alpha(black, .35); transition: all 160ms ease; }
+button.hero-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 26px -8px alpha(black, .4); }
+button.hero-ghost, menubutton.hero-ghost > button { background: alpha(white, .18); color: white; font-weight: 700;
+  border-radius: 999px; padding: 10px 20px; }
+button.hero-ghost:hover, menubutton.hero-ghost > button:hover { background: alpha(white, .28); }
+.file-chip { background: alpha(white, .22); border-radius: 999px; padding: 6px 14px; font-weight: 700; }
+.kbd { border-radius: 8px; padding: 3px 10px; font-weight: 800; background: alpha(#ff8a1f, .16); color: #ff7a1a;
+  box-shadow: inset 0 -2px alpha(#ff7a1a, .25); }
+
+button.chip { border-radius: 999px; padding: 7px 16px; font-weight: 700; background: alpha(currentColor, .06);
+  transition: all 180ms ease; }
+button.chip:hover { background: alpha(currentColor, .11); }
+button.chip:checked { color: white; }
+
+.section-title { font-size: 1.3em; font-weight: 800; letter-spacing: -0.01em; }
+.count { font-weight: 700; font-size: .85em; border-radius: 999px; padding: 1px 9px; }
+
+button.tool-card { border-radius: 20px; padding: 14px 16px; animation: rise 320ms cubic-bezier(.2,.8,.2,1) both;
+  transition: transform 180ms cubic-bezier(.2,.8,.2,1), box-shadow 200ms ease, background-color 200ms ease; }
+button.tool-card:hover { transform: translateY(-3px); }
+button.tool-card:active { transform: scale(.98); }
+.tool-card.disabled { filter: grayscale(.85) opacity(.55); }
+.tool-card .title, .feature .title { font-weight: 800; font-size: 1.03em; }
+.tool-card .desc { opacity: .68; font-size: .9em; font-weight: 400; }
+.bubble { border-radius: 14px; color: white; -gtk-icon-shadow: 0 1px 2px alpha(black, .2); }
+.bubble.big { border-radius: 22px; }
+
+button.feature { border-radius: 24px; padding: 20px; color: white; min-height: 120px;
+  animation: rise 380ms cubic-bezier(.2,.8,.2,1) both; transition: all 200ms cubic-bezier(.2,.8,.2,1); }
+button.feature:hover { transform: translateY(-4px) scale(1.01); }
+.feature .desc { opacity: .88; font-weight: 500; }
+.feature .ficon { background: alpha(white, .22); border-radius: 16px; }
+
+.banner { border-radius: 28px; padding: 26px 28px; }
+.banner .t { font-size: 2em; font-weight: 800; letter-spacing: -0.03em; }
+.local-chip { border-radius: 999px; padding: 3px 12px; font-weight: 700; font-size: .85em;
+  background: alpha(#0ea371, .14); color: #0ea371; }
+.panel { border-radius: 24px; padding: 6px; background: alpha(currentColor, .035);
+  border: 1px solid alpha(currentColor, .07); }
+.panel-title { font-weight: 800; font-size: 1.05em; margin: 10px 12px 4px 12px; }
+
+button.dropzone { border: 2px dashed alpha(currentColor, .2); border-radius: 24px; padding: 34px 20px;
+  background: alpha(currentColor, .02); transition: all 220ms ease; }
+button.dropzone.compact { padding: 12px; border-style: dashed; }
+.drop-icon { border-radius: 999px; background: alpha(currentColor, .06); }
+
+.badge { border-radius: 10px; font-weight: 800; font-size: .75em; min-width: 42px; min-height: 30px; }
+
+button.go { color: white; font-weight: 800; min-height: 54px; border-radius: 18px; font-size: 1.1em;
+  transition: all 180ms ease; }
+button.go:hover { transform: translateY(-2px); filter: brightness(1.05); }
+button.go:disabled { opacity: .4; box-shadow: none; }
+
+.progress-card, .result-card { border-radius: 22px; padding: 20px; background: alpha(currentColor, .04);
+  border: 1px solid alpha(currentColor, .07); }
+progressbar > trough { min-height: 10px; border-radius: 99px; }
+progressbar > trough > progress { min-height: 10px; border-radius: 99px; }
+.ok-circle { border-radius: 999px; color: white; background: linear-gradient(135deg, #45e0a0, #0ea371);
+  box-shadow: 0 10px 24px -10px #0ea371; animation: pop 450ms cubic-bezier(.2,1.5,.4,1); }
+.result-title { font-size: 1.5em; font-weight: 800; }
+.preview { border-radius: 20px; background: alpha(currentColor, .05); }
+
+.rec-time { font-size: 3.6em; font-weight: 800; font-feature-settings: "tnum"; letter-spacing: -0.02em; }
+button.rec-btn { -gtk-icon-size: 36px; min-width: 96px; min-height: 96px; border-radius: 999px; padding: 0;
+  color: white; background: linear-gradient(135deg, #ff7a7a, #e5384f); box-shadow: 0 14px 30px -12px #e5384f;
+  transition: all 200ms ease; }
+button.rec-btn.recording { background: #23242e; animation: pulse 1.4s ease-in-out infinite; }
+.pill-chip { border-radius: 999px; padding: 6px 14px; background: alpha(#ff8a1f, .15); color: #e86c00;
+  font-weight: 700; }
+"""
+
+
+def palette_css():
+    css = []
+    for g, (a, b) in PALETTE.items():
+        css.append(f"""
+.bubble.g-{g}, button.feature.g-{g}, button.chip.g-{g}:checked, button.go.g-{g}, .count.g-{g}
+  {{ background: linear-gradient(135deg, {a}, {b}); }}
+.count.g-{g} {{ color: white; }}
+button.feature.g-{g} {{ box-shadow: 0 16px 34px -18px {b}; }}
+button.feature.g-{g}:hover {{ box-shadow: 0 22px 40px -16px {b}; }}
+button.chip.g-{g}:checked {{ box-shadow: 0 8px 18px -8px {b}; }}
+button.chip.g-{g} image {{ color: {b}; }}
+button.chip.g-{g}:checked image {{ color: white; }}
+button.tool-card.g-{g} {{ background-color: alpha({b}, .065); border: 1px solid alpha({b}, .14); }}
+button.tool-card.g-{g}:hover {{ background-color: alpha({b}, .11);
+  box-shadow: 0 14px 30px -12px alpha({b}, .55), 0 0 0 1px alpha({b}, .5); }}
+.banner.g-{g} {{ background: linear-gradient(120deg, alpha({a}, .26), alpha({b}, .07) 70%);
+  border: 1px solid alpha({b}, .20); }}
+.page.g-{g} {{ --accent-bg-color: {b}; --accent-color: {b}; }}
+button.go.g-{g} {{ box-shadow: 0 14px 28px -14px {b}; }}
+button.dropzone.g-{g}:hover, button.dropzone.g-{g}.drag {{ border-color: {b}; background: alpha({b}, .08); }}
+.drop-icon.g-{g} {{ color: {b}; background: alpha({b}, .12); }}
+.badge.g-{g} {{ background: alpha({b}, .2); color: {b}; }}
+progressbar.g-{g} > trough > progress {{ background: linear-gradient(90deg, {a}, {b}); }}
+.section-dot.g-{g} {{ background: linear-gradient(135deg, {a}, {b}); border-radius: 9px; color: white; }}
+""")
+    return CSS + ''.join(css)
 
 
 def fold(s):
@@ -86,15 +166,33 @@ def file_size(p):
         return 0
 
 
-def bubble(icon, group, big=False):
-    sz = 64 if big else 46
-    b = Gtk.Image(icon_name=icon, pixel_size=30 if big else 22, halign=Gtk.Align.START, valign=Gtk.Align.CENTER)
-    b.set_size_request(sz, sz)
+def bubble(icon, group, size=44, icon_size=22):
+    b = Gtk.Image(icon_name=icon, pixel_size=icon_size, halign=Gtk.Align.START, valign=Gtk.Align.CENTER)
+    b.set_size_request(size, size)
     b.add_css_class('bubble')
-    b.add_css_class(GROUP_COLOR.get(group, 'orange'))
-    if big:
+    b.add_css_class(f'g-{group}')
+    if size >= 60:
         b.add_css_class('big')
     return b
+
+
+def file_group(path):
+    return CAT_GROUP.get(core.category(path), 'convert')
+
+
+def ext_badge(path):
+    ext = 'DIR' if os.path.isdir(path) else (core.ext_of(path)[:4].upper() or '?')
+    lab = Gtk.Label(label=ext, valign=Gtk.Align.CENTER)
+    lab.add_css_class('badge')
+    lab.add_css_class(f'g-{file_group(path)}')
+    return lab
+
+
+def label(text, *classes, **kw):
+    lab = Gtk.Label(label=text, xalign=kw.pop('xalign', 0), **kw)
+    for c in classes:
+        lab.add_css_class(c)
+    return lab
 
 
 class ToolCard(Gtk.Button):
@@ -102,55 +200,80 @@ class ToolCard(Gtk.Button):
         super().__init__()
         self.tool = tool
         self.add_css_class('tool-card')
+        self.add_css_class(f'g-{tool.group}')
         missing = tool.missing()
         if missing:
             self.add_css_class('disabled')
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=8, margin_bottom=10,
-                      margin_start=6, margin_end=6)
+        box = Gtk.Box(spacing=14)
         box.append(bubble(tool.icon, tool.group))
-        t = Gtk.Label(label=tool.name, xalign=0, wrap=True, max_width_chars=20)
-        t.add_css_class('title')
-        d = Gtk.Label(label=tool.desc if not missing else f'Wymaga doinstalowania: {", ".join(missing)}',
-                      xalign=0, yalign=0, wrap=True, lines=2, ellipsize=Pango.EllipsizeMode.END, max_width_chars=26,
-                      width_chars=26)
-        d.add_css_class('desc')
-        box.append(t)
-        box.append(d)
+        txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, valign=Gtk.Align.CENTER)
+        txt.append(label(tool.name, 'title', wrap=True, max_width_chars=18))
+        txt.append(label(tool.desc if not missing else 'Wymaga dodatku: ' + ', '.join(missing), 'desc', wrap=True,
+                         lines=2, ellipsize=Pango.EllipsizeMode.END, max_width_chars=22, width_chars=18))
+        box.append(txt)
         self.set_child(box)
-        self.set_size_request(230, -1)
         self.search = fold(f'{tool.name} {tool.desc} {core.CAT_NAMES.get(tool.group, "")}')
+
+
+class FeatureCard(Gtk.Button):
+    def __init__(self, tool):
+        super().__init__()
+        self.tool = tool
+        self.add_css_class('feature')
+        self.add_css_class(f'g-{tool.group}')
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        ic = Gtk.Image(icon_name=tool.icon, pixel_size=24, halign=Gtk.Align.START)
+        ic.set_size_request(46, 46)
+        ic.add_css_class('ficon')
+        box.append(ic)
+        box.append(label(tool.name, 'title'))
+        box.append(label(tool.desc, 'desc', wrap=True, lines=2, ellipsize=Pango.EllipsizeMode.END,
+                         max_width_chars=28))
+        self.set_child(box)
+
+
+def reveal(child):
+    r = Gtk.Revealer(child=child, transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN, transition_duration=280)
+    return r
 
 
 class ToolPage(Adw.NavigationPage):
     def __init__(self, win, tool, files=()):
         super().__init__(title=tool.name, tag=tool.id)
         self.win, self.tool = win, tool
+        g = tool.group
         self.files = [f for f in files if tool.accepts_files([f]) or tool.multi]
         self.values = tool.defaults()
         self.ctx = None
+        self._pulse = 0
 
-        tv = Adw.ToolbarView()
-        tv.add_top_bar(Adw.HeaderBar())
-        self.set_child(tv)
+        tv = Adw.ToolbarView(top_bar_style=Adw.ToolbarStyle.FLAT)
+        tv.add_top_bar(Adw.HeaderBar(show_title=False))
+        bpbin = Adw.BreakpointBin(width_request=360, height_request=400)
+        bpbin.add_css_class('page')
+        bpbin.add_css_class(f'g-{g}')
+        self.set_child(bpbin)
+        bpbin.set_child(tv)
         scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
         tv.set_content(scroll)
-        clamp = Adw.Clamp(maximum_size=720, valign=Gtk.Align.START, margin_top=24, margin_bottom=36, margin_start=18, margin_end=18)
+        clamp = Adw.Clamp(maximum_size=1100, valign=Gtk.Align.START, margin_top=4, margin_bottom=40,
+                          margin_start=24, margin_end=24)
         scroll.set_child(clamp)
         self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
         clamp.set_child(self.body)
 
-        # nagłówek
-        head = Gtk.Box(spacing=16)
-        head.append(bubble(tool.icon, tool.group, big=True))
-        tb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, spacing=2)
-        h = Gtk.Label(label=tool.name, xalign=0)
-        h.add_css_class('title-1')
-        sub = Gtk.Label(label=tool.desc, xalign=0, wrap=True)
-        sub.add_css_class('dim-label')
-        tb.append(h)
-        tb.append(sub)
-        head.append(tb)
-        self.body.append(head)
+        # baner narzędzia
+        ban = Gtk.Box(spacing=20)
+        ban.add_css_class('banner')
+        ban.add_css_class(f'g-{g}')
+        ban.append(bubble(tool.icon, g, 72, 34))
+        tb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, spacing=6, hexpand=True)
+        tb.append(label(tool.name, 't'))
+        tb.append(label(tool.desc, 'dim-label', wrap=True))
+        chip = label('🔒 Lokalnie – bez wysyłania plików', 'local-chip', halign=Gtk.Align.START)
+        tb.append(chip)
+        ban.append(tb)
+        self.body.append(ban)
 
         missing = tool.missing()
         if missing:
@@ -163,34 +286,46 @@ class ToolPage(Adw.NavigationPage):
             self._screencast_box()
             return
 
+        cols = Gtk.Box(spacing=24)
+        self.body.append(cols)
+        bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse('max-width: 860sp'))
+        bp.add_setter(cols, 'orientation', Gtk.Orientation.VERTICAL)
+        bpbin.add_breakpoint(bp)
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, hexpand=True)
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, width_request=360)
+        cols.append(left)
+        cols.append(right)
+
         # podgląd na żywo (narzędzia do zdjęć)
         self.prev_gen = 0
         self.prev_timer = 0
         self.prev_src = None
         self.prev_ctx = core.Ctx()
         self.connect('destroy', lambda *_: self.prev_ctx.cleanup())
-        self.preview = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN, height_request=340, visible=False)
+        self.preview = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN, height_request=380, visible=False)
         self.preview.add_css_class('preview')
         self.preview.set_overflow(Gtk.Overflow.HIDDEN)
-        self.prev_spin = Adw.Spinner(halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=10, margin_end=10,
+        self.prev_spin = Adw.Spinner(halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=12, margin_end=12,
                                      visible=False)
         ov = Gtk.Overlay(child=self.preview)
         ov.add_overlay(self.prev_spin)
-        self.body.append(ov)
+        left.append(ov)
 
         # strefa upuszczania
         self.drop = Gtk.Button()
         self.drop.add_css_class('dropzone')
-        dz = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        self.drop_icon = Gtk.Image(icon_name='folder-download-symbolic', pixel_size=40, opacity=0.6)
+        self.drop.add_css_class(f'g-{g}')
+        dz = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.drop_icon = Gtk.Image(icon_name='folder-download-symbolic', pixel_size=30, halign=Gtk.Align.CENTER)
+        self.drop_icon.set_size_request(72, 72)
+        self.drop_icon.add_css_class('drop-icon')
+        self.drop_icon.add_css_class(f'g-{g}')
         dz.append(self.drop_icon)
-        lab = self.drop_lab = Gtk.Label(label='Upuść pliki tutaj')
-        lab.add_css_class('title-3')
-        dz.append(lab)
-        hint = 'albo kliknij, żeby wybrać' + (f' (co najmniej {tool.min_files})' if tool.min_files > 1 else '')
-        hl = self.drop_hint = Gtk.Label(label=hint)
-        hl.add_css_class('dim-label')
-        dz.append(hl)
+        self.drop_lab = label('Przeciągnij pliki tutaj', 'title-3', xalign=0.5)
+        dz.append(self.drop_lab)
+        hint = 'albo kliknij, żeby wybrać z dysku' + (f' · co najmniej {tool.min_files}' if tool.min_files > 1 else '')
+        self.drop_hint = label(hint, 'dim-label', xalign=0.5)
+        dz.append(self.drop_hint)
         self.drop.set_child(dz)
         self.drop.connect('clicked', lambda *_: self._pick_files())
         dt = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
@@ -198,49 +333,78 @@ class ToolPage(Adw.NavigationPage):
         dt.connect('enter', lambda *_: (self.drop.add_css_class('drag'), Gdk.DragAction.COPY)[1])
         dt.connect('leave', lambda *_: self.drop.remove_css_class('drag'))
         self.drop.add_controller(dt)
-        self.body.append(self.drop)
+        left.append(self.drop)
 
         self.files_group = Adw.PreferencesGroup(title='Pliki')
-        self.body.append(self.files_group)
+        left.append(self.files_group)
         self.file_rows = []
 
+        # panel ustawień
+        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        panel.add_css_class('panel')
         if tool.opts:
-            og = Adw.PreferencesGroup(title='Ustawienia')
+            panel.append(label('Ustawienia', 'panel-title'))
+            lb = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+            lb.add_css_class('boxed-list')
             for o in tool.opts:
-                og.add(self._opt_row(o))
-            self.body.append(og)
-
-        outg = Adw.PreferencesGroup()
+                lb.append(self._opt_row(o))
+            panel.append(lb)
+        panel.append(label('Zapis', 'panel-title'))
+        olb = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        olb.add_css_class('boxed-list')
         self.out_row = Adw.ActionRow(title='Zapisz wyniki', subtitle='Obok oryginalnych plików')
         self.out_row.add_prefix(Gtk.Image(icon_name='folder-symbolic'))
-        ob = Gtk.Button(label='Zmień…', valign=Gtk.Align.CENTER)
+        ob = Gtk.Button(label='Zmień', valign=Gtk.Align.CENTER)
         ob.add_css_class('flat')
         ob.connect('clicked', lambda *_: self._pick_outdir())
         self.out_row.add_suffix(ob)
         self.outdir = None
-        outg.add(self.out_row)
-        self.body.append(outg)
+        olb.append(self.out_row)
+        panel.append(olb)
+        right.append(panel)
 
-        # start / postęp / wyniki
-        self.start = Gtk.Button(label=self._start_label(), halign=Gtk.Align.CENTER)
-        self.start.add_css_class('start-btn')
+        self.start = Gtk.Button(child=Adw.ButtonContent(icon_name='media-playback-start-symbolic',
+                                                        label=tool.name))
+        self.start.add_css_class('go')
+        self.start.add_css_class(f'g-{g}')
         self.start.connect('clicked', lambda *_: self._run())
-        self.body.append(self.start)
+        right.append(self.start)
 
-        self.prog_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, visible=False)
-        self.prog = Gtk.ProgressBar()
-        self.prog_lab = Gtk.Label(xalign=0)
-        self.prog_lab.add_css_class('dim-label')
-        cancel = Gtk.Button(label='Anuluj', halign=Gtk.Align.CENTER)
-        cancel.add_css_class('pill')
+        pc = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        pc.add_css_class('progress-card')
+        prow = Gtk.Box(spacing=10)
+        prow.append(Adw.Spinner())
+        self.prog_lab = label('Start…', hexpand=True, ellipsize=Pango.EllipsizeMode.MIDDLE)
+        prow.append(self.prog_lab)
+        cancel = Gtk.Button(label='Anuluj')
+        cancel.add_css_class('flat')
         cancel.connect('clicked', lambda *_: self.ctx and self.ctx.cancel())
-        self.prog_box.append(self.prog_lab)
-        self.prog_box.append(self.prog)
-        self.prog_box.append(cancel)
-        self.body.append(self.prog_box)
+        prow.append(cancel)
+        pc.append(prow)
+        self.prog = Gtk.ProgressBar()
+        self.prog.add_css_class(f'g-{g}')
+        pc.append(self.prog)
+        self.prog_rev = reveal(pc)
+        right.append(self.prog_rev)
 
-        self.result_group = Adw.PreferencesGroup(title='Gotowe ✓', visible=False)
-        self.body.append(self.result_group)
+        rc = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        rc.add_css_class('result-card')
+        rh = Gtk.Box(spacing=14)
+        ok = Gtk.Image(icon_name='object-select-symbolic', pixel_size=26)
+        ok.set_size_request(52, 52)
+        ok.add_css_class('ok-circle')
+        rh.append(ok)
+        rt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
+        rt.append(label('Gotowe!', 'result-title'))
+        self.res_sub = label('', 'dim-label')
+        rt.append(self.res_sub)
+        rh.append(rt)
+        rc.append(rh)
+        self.res_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        self.res_list.add_css_class('boxed-list')
+        rc.append(self.res_list)
+        self.res_rev = reveal(rc)
+        right.append(self.res_rev)
         self._refresh_files()
 
     # ----------------------------------------------------------- UI pomocnicze
@@ -389,59 +553,6 @@ class ToolPage(Adw.NavigationPage):
         row.connect('changed', lambda r: self._set(o.key, r.get_text()))
         return row
 
-    def _start_label(self):
-        n = len(getattr(self, 'files', []))
-        return 'Start' if n <= 1 or self.tool.multi else f'Start ({core.plural_files(n)})'
-
-    def _refresh_files(self):
-        for r in self.file_rows:
-            self.files_group.remove(r)
-        self.file_rows = []
-        for i, f in enumerate(self.files):
-            row = Adw.ActionRow(title=GLib.markup_escape_text(os.path.basename(f)),
-                                subtitle=human_size(file_size(f)))
-            row.add_prefix(Gtk.Image(icon_name=Gio.content_type_get_symbolic_icon(
-                Gio.content_type_guess(f, None)[0]).get_names()[0]))
-            if self.tool.multi and len(self.files) > 1:
-                for icon, d in (('go-up-symbolic', -1), ('go-down-symbolic', 1)):
-                    b = Gtk.Button(icon_name=icon, valign=Gtk.Align.CENTER, sensitive=0 <= i + d < len(self.files))
-                    b.add_css_class('flat')
-                    b.connect('clicked', lambda _b, i=i, d=d: self._move(i, d))
-                    row.add_suffix(b)
-            rm = Gtk.Button(icon_name='window-close-symbolic', valign=Gtk.Align.CENTER, tooltip_text='Usuń z listy')
-            rm.add_css_class('flat')
-            rm.connect('clicked', lambda _b, f=f: (self.files.remove(f), self._refresh_files()))
-            row.add_suffix(rm)
-            self.files_group.add(row)
-            self.file_rows.append(row)
-        self.files_group.set_visible(bool(self.files))
-        self.drop_hint.set_visible(not self.files)
-        self.drop_icon.set_visible(not self.files)
-        (self.drop.add_css_class if self.files else self.drop.remove_css_class)('compact')
-        self.drop_lab.set_label('Dodaj kolejne pliki' if self.files and self.tool.multi else
-                                'Zamień plik' if self.files else 'Upuść pliki tutaj')
-        ok = len(self.files) >= self.tool.min_files and self.tool.accepts_files(self.files)
-        self.start.set_sensitive(ok)
-        self.start.set_label(self._start_label())
-        self._schedule_preview()
-
-    def _move(self, i, d):
-        self.files[i], self.files[i + d] = self.files[i + d], self.files[i]
-        self._refresh_files()
-
-    def add_files(self, paths):
-        bad = [p for p in paths if not self.tool.accepts_files([p])]
-        good = [p for p in paths if p not in bad and p not in self.files]
-        if bad:
-            self.win.toast(f'Pominięto {len(bad)} plik(i) – to narzędzie ich nie obsługuje')
-        self.files = good[:1] if (not self.tool.multi and self.tool.preview) else self.files + good
-        self._refresh_files()
-
-    def _on_drop(self, target, value, x, y):
-        self.drop.remove_css_class('drag')
-        self.add_files([f.get_path() for f in value.get_files() if f.get_path()])
-        return True
-
     def _pick_files(self):
         dlg = Gtk.FileDialog(title='Wybierz pliki')
         exts = sorted(e for e, c in core.EXT.items() if c in self.tool.accepts or e in self.tool.accepts)
@@ -471,15 +582,69 @@ class ToolPage(Adw.NavigationPage):
         Gtk.FileDialog(title='Gdzie zapisać?').select_folder(self.win, None, done)
 
     # ----------------------------------------------------------- uruchamianie
+    def _start_label(self):
+        n = len(self.files)
+        return self.tool.name if n <= 1 or self.tool.multi else f'{self.tool.name} · {core.plural_files(n)}'
+
+    def _refresh_files(self):
+        for r in self.file_rows:
+            self.files_group.remove(r)
+        self.file_rows = []
+        for i, f in enumerate(self.files):
+            row = Adw.ActionRow(title=GLib.markup_escape_text(os.path.basename(f)),
+                                subtitle=human_size(file_size(f)))
+            row.add_prefix(ext_badge(f))
+            if self.tool.multi and len(self.files) > 1:
+                for icon, d in (('go-up-symbolic', -1), ('go-down-symbolic', 1)):
+                    b = Gtk.Button(icon_name=icon, valign=Gtk.Align.CENTER, sensitive=0 <= i + d < len(self.files))
+                    b.add_css_class('flat')
+                    b.connect('clicked', lambda _b, i=i, d=d: self._move(i, d))
+                    row.add_suffix(b)
+            rm = Gtk.Button(icon_name='window-close-symbolic', valign=Gtk.Align.CENTER, tooltip_text='Usuń z listy')
+            rm.add_css_class('flat')
+            rm.connect('clicked', lambda _b, f=f: (self.files.remove(f), self._refresh_files()))
+            row.add_suffix(rm)
+            self.files_group.add(row)
+            self.file_rows.append(row)
+        has = bool(self.files)
+        self.files_group.set_visible(has)
+        self.files_group.set_title('Pliki' if not has else f'Pliki · {core.plural_files(len(self.files))}')
+        self.drop_hint.set_visible(not has)
+        self.drop_icon.set_visible(not has)
+        (self.drop.add_css_class if has else self.drop.remove_css_class)('compact')
+        self.drop_lab.set_label('＋  Dodaj kolejne pliki' if has and self.tool.multi else
+                                '↻  Zamień plik' if has else 'Przeciągnij pliki tutaj')
+        ok = len(self.files) >= self.tool.min_files and self.tool.accepts_files(self.files)
+        self.start.set_sensitive(ok)
+        self.start.get_child().set_label(self._start_label())
+        self._schedule_preview()
+
+    def _move(self, i, d):
+        self.files[i], self.files[i + d] = self.files[i + d], self.files[i]
+        self._refresh_files()
+
+    def add_files(self, paths):
+        bad = [p for p in paths if not self.tool.accepts_files([p])]
+        good = [p for p in paths if p not in bad and p not in self.files]
+        if bad:
+            self.win.toast(f'Pominięto {core.plural_files(len(bad))} – to narzędzie ich nie obsługuje')
+        self.files = good[:1] if (not self.tool.multi and self.tool.preview) else self.files + good
+        self._refresh_files()
+
+    def _on_drop(self, target, value, x, y):
+        self.drop.remove_css_class('drag')
+        self.add_files([f.get_path() for f in value.get_files() if f.get_path()])
+        return True
+
     def _run(self):
         self.ctx = core.Ctx(self.outdir)
-        self.start.set_visible(False)
-        self.prog_box.set_visible(True)
-        self.result_group.set_visible(False)
+        self.start.set_sensitive(False)
+        self.res_rev.set_reveal_child(False)
+        self.prog_rev.set_reveal_child(True)
         self.prog.set_fraction(0)
         self.prog_lab.set_label('Start…')
-        self._pulse = GLib.timeout_add(120, lambda: (self.prog.pulse(), True)[1]) if self.tool.multi \
-            or len(self.files) == 1 else 0
+        single = self.tool.multi or len(self.files) == 1
+        self._pulse = GLib.timeout_add(90, lambda: (self.prog.pulse(), True)[1]) if single else 0
         files, values, ctx = list(self.files), dict(self.values), self.ctx
 
         def progress(i, n, name):
@@ -494,7 +659,7 @@ class ToolPage(Adw.NavigationPage):
         threading.Thread(target=work, daemon=True).start()
 
     def _progress(self, i, n, name):
-        self.prog_lab.set_label(f'Przetwarzam: {name}' + (f'  ({i + 1}/{n})' if n > 1 else ''))
+        self.prog_lab.set_label(f'{name}' + (f'  ·  {i + 1} z {n}' if n > 1 else ''))
         if n > 1 and not self._pulse:
             self.prog.set_fraction(i / n)
 
@@ -502,18 +667,21 @@ class ToolPage(Adw.NavigationPage):
         if self._pulse:
             GLib.source_remove(self._pulse)
             self._pulse = 0
-        self.prog_box.set_visible(False)
-        self.start.set_visible(True)
+        self.prog_rev.set_reveal_child(False)
+        self.start.set_sensitive(True)
         if err:
             self.win.toast(f'Nie udało się: {err}', 6)
-            return
-        for r in list(getattr(self, 'res_rows', [])):
-            self.result_group.remove(r)
-        self.res_rows = []
+            return False
+        self.res_list.remove_all()
+        before = sum(file_size(f) for f in self.files)
+        after = sum(file_size(o) for o in outs)
+        sub = f'Zapisano {core.plural_files(len(outs))}'
+        if before and after and after < before * 0.97:
+            sub += f' · {int(100 - after * 100 / before)}% mniej ({human_size(before)} → {human_size(after)})'
+        self.res_sub.set_label(sub)
         for o in outs:
-            row = Adw.ActionRow(title=GLib.markup_escape_text(os.path.basename(o)), subtitle=human_size(file_size(o)),
-                                activatable=True)
-            row.add_prefix(Gtk.Image(icon_name='emblem-ok-symbolic'))
+            row = Adw.ActionRow(title=GLib.markup_escape_text(os.path.basename(o)), subtitle=human_size(file_size(o)))
+            row.add_prefix(ext_badge(o))
             ob = Gtk.Button(label='Otwórz', valign=Gtk.Align.CENTER)
             ob.add_css_class('flat')
             ob.connect('clicked', lambda _b, o=o: Gtk.FileLauncher.new(Gio.File.new_for_path(o)).launch(
@@ -523,10 +691,9 @@ class ToolPage(Adw.NavigationPage):
             fb.connect('clicked', lambda _b, o=o: show_in_folder([o]))
             row.add_suffix(ob)
             row.add_suffix(fb)
-            self.result_group.add(row)
-            self.res_rows.append(row)
-        self.result_group.set_visible(True)
-        self.win.toast('Gotowe ✓')
+            self.res_list.append(row)
+        self.res_rev.set_reveal_child(True)
+        return False
 
 
 class Recorder(Gtk.Box):
@@ -621,65 +788,25 @@ class Recorder(Gtk.Box):
 
 class StudioWindow(Adw.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title='Tux Studio', default_width=1180, default_height=800)
-        self.set_size_request(380, 500)
+        super().__init__(application=app, title='Tux Studio', default_width=1240, default_height=860)
+        self.set_size_request(380, 520)
         self.files = []
         self.group = 'all'
 
         self.toaster = Adw.ToastOverlay()
         self.set_content(self.toaster)
-        self.split = Adw.NavigationSplitView(min_sidebar_width=220, max_sidebar_width=260)
-        self.toaster.set_child(self.split)
-
-        bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse('max-width: 720sp'))
-        bp.add_setter(self.split, 'collapsed', True)
-        self.add_breakpoint(bp)
-
-        # pasek boczny
-        side = Adw.ToolbarView()
-        sh = Adw.HeaderBar()
-        tt = Gtk.Box(spacing=8)
-        tt.append(Gtk.Image(icon_name=APP_ID, pixel_size=22))
-        tl = Gtk.Label(label='Tux Studio')
-        tl.add_css_class('heading')
-        tt.append(tl)
-        sh.set_title_widget(tt)
-        side.add_top_bar(sh)
-        self.sidebar = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
-        self.sidebar.add_css_class('navigation-sidebar')
-        cats = [('all', 'Wszystkie narzędzia', 'view-grid-symbolic')] + core.TOOL_GROUPS
-        for gid, name, icon in cats:
-            n = sum(1 for t in core.TOOLS.values() if gid in ('all', t.group))
-            r = Gtk.Box(spacing=12, margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
-            r.append(Gtk.Image(icon_name=icon))
-            r.append(Gtk.Label(label=name, xalign=0, hexpand=True))
-            c = Gtk.Label(label=str(n))
-            c.add_css_class('dim-label')
-            c.add_css_class('caption')
-            r.append(c)
-            row = Gtk.ListBoxRow(child=r)
-            row.gid = gid
-            self.sidebar.append(row)
-        self.sidebar.connect('row-selected', self._on_group)
-        sscroll = Gtk.ScrolledWindow(child=self.sidebar, vexpand=True)
-        sbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        sbox.append(sscroll)
-        tip = Gtk.Label(label='Wskazówka: przeciągnij plik w dowolnym miejscu i stuknij Shift, Ctrl lub Alt, '
-                              'żeby otworzyć koło Tux.', wrap=True, xalign=0, margin_start=18, margin_end=18,
-                        margin_bottom=18)
-        tip.add_css_class('dim-label')
-        tip.add_css_class('caption')
-        sbox.append(tip)
-        side.set_content(sbox)
-        self.split.set_sidebar(Adw.NavigationPage(title='Tux Studio', child=side))
-
-        # zawartość
         self.nav = Adw.NavigationView()
-        self.split.set_content(Adw.NavigationPage(title='Narzędzia', child=self.nav))
-        home = Adw.ToolbarView()
+        self.toaster.set_child(self.nav)
+
+        home = Adw.ToolbarView(top_bar_style=Adw.ToolbarStyle.FLAT)
         hb = Adw.HeaderBar()
-        self.search = Gtk.SearchEntry(placeholder_text='Szukaj narzędzia…  (np. „połącz”, „mp3”)', width_chars=36)
-        self.search.connect('search-changed', lambda *_: self.flow.invalidate_filter())
+        tt = Gtk.Box(spacing=8)
+        tt.append(Gtk.Image(icon_name=APP_ID, pixel_size=24))
+        tt.append(label('Tux Studio', 'heading'))
+        hb.pack_start(tt)
+        self.search = Gtk.SearchEntry(placeholder_text='Szukaj narzędzia…  np. „połącz”, „mp3”, „kompresuj”',
+                                      width_chars=42)
+        self.search.connect('search-changed', lambda *_: self._apply_filter())
         hb.set_title_widget(self.search)
         menu = Gio.Menu()
         menu.append('O programie', 'app.about')
@@ -687,52 +814,140 @@ class StudioWindow(Adw.ApplicationWindow):
         home.add_top_bar(hb)
 
         scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
-        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=28, margin_bottom=28,
-                      margin_start=28, margin_end=28)
-        self.hero = Gtk.Label(label='Co dziś robimy?', xalign=0)
-        self.hero.add_css_class('hero')
-        self.hero_sub = Gtk.Label(label='Wszystko działa na tym komputerze – pliki nigdzie nie są wysyłane. '
-                                        'Upuść plik w oknie, a pokażę pasujące narzędzia.', xalign=0, wrap=True)
-        self.hero_sub.add_css_class('hero-sub')
-        col.append(self.hero)
-        col.append(self.hero_sub)
-
-        self.files_bar = Gtk.Box(spacing=8, visible=False)
-        self.files_lab = Gtk.Label(xalign=0)
-        self.files_lab.add_css_class('pill-chip')
-        clear = Gtk.Button(icon_name='window-close-symbolic', tooltip_text='Pokaż wszystkie narzędzia')
-        clear.add_css_class('flat')
-        clear.add_css_class('circular')
-        clear.connect('clicked', lambda *_: self.set_files([]))
-        self.files_bar.append(self.files_lab)
-        self.files_bar.append(clear)
-        col.append(self.files_bar)
-
-        self.flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, column_spacing=14,
-                                row_spacing=14, min_children_per_line=1, max_children_per_line=6,
-                                valign=Gtk.Align.START)
-        self.cards = []
-        order = [g for g, _, _ in core.TOOL_GROUPS]
-        for t in sorted(core.TOOLS.values(), key=lambda t: order.index(t.group)):
-            card = ToolCard(t)
-            card.connect('clicked', lambda c: self.open_tool(c.tool))
-            self.flow.append(card)
-            self.cards.append(card)
-        self.flow.set_filter_func(self._filter)
-        col.append(self.flow)
-        self.empty = Adw.StatusPage(icon_name='edit-find-symbolic', title='Nic nie znaleziono', visible=False)
-        col.append(self.empty)
-        scroll.set_child(col)
+        clamp = Adw.Clamp(maximum_size=1240, margin_start=28, margin_end=28)
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=26, margin_top=8, margin_bottom=40)
+        clamp.set_child(col)
+        scroll.set_child(clamp)
         home.set_content(scroll)
-        self.nav.add(Adw.NavigationPage(title='Narzędzia', child=home, tag='home'))
+
+        # baner powitalny
+        self.hero = Gtk.Box(spacing=24)
+        self.hero.add_css_class('hero')
+        ht = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, hexpand=True, valign=Gtk.Align.CENTER)
+        self.hero_title = label('Co dziś robimy?', 'hero-title', wrap=True)
+        self.hero_sub = label('75 narzędzi do PDF, wideo, audio i zdjęć. Wszystko działa na tym komputerze – '
+                              'nic nie jest wysyłane do internetu.', 'hero-sub', wrap=True)
+        ht.append(self.hero_title)
+        ht.append(self.hero_sub)
+        self.hero_files = Gtk.Box(spacing=8, visible=False)
+        ht.append(self.hero_files)
+        btns = Gtk.Box(spacing=10, margin_top=8)
+        pick = Gtk.Button(child=Adw.ButtonContent(icon_name='document-open-symbolic', label='Wybierz plik'))
+        pick.add_css_class('hero-btn')
+        pick.connect('clicked', lambda *_: self._pick_files())
+        btns.append(pick)
+        self.clear_btn = Gtk.Button(label='Pokaż wszystkie narzędzia', visible=False)
+        self.clear_btn.add_css_class('hero-ghost')
+        self.clear_btn.connect('clicked', lambda *_: self.set_files([]))
+        btns.append(self.clear_btn)
+        how = Gtk.MenuButton(label='Jak działa koło Tux?')
+        how.add_css_class('hero-ghost')
+        how.set_popover(self._wheel_help())
+        btns.append(how)
+        ht.append(btns)
+        self.hero.append(ht)
+        self.penguin = Gtk.Image(icon_name=APP_ID, pixel_size=150, valign=Gtk.Align.CENTER)
+        self.penguin.add_css_class('penguin')
+        self.hero.append(self.penguin)
+        col.append(self.hero)
+
+        # kategorie
+        chips = Adw.WrapBox(child_spacing=8, line_spacing=8)
+        first = None
+        for gid, name, icon in [('all', 'Wszystko', 'view-grid-symbolic')] + core.TOOL_GROUPS:
+            c = Gtk.ToggleButton(child=Adw.ButtonContent(icon_name=icon, label=name))
+            c.add_css_class('chip')
+            c.add_css_class(f'g-{gid}')
+            if first:
+                c.set_group(first)
+            else:
+                first = c
+                c.set_active(True)
+            c.connect('toggled', lambda b, gid=gid: b.get_active() and self._set_group(gid))
+            chips.append(c)
+        col.append(chips)
+
+        # popularne
+        self.feat_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        self.feat_box.append(self._section_head('Popularne', 'starred-symbolic', 'all', None))
+        ff = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, column_spacing=16,
+                         row_spacing=16, min_children_per_line=1, max_children_per_line=3)
+        for tid in FEATURED:
+            fc = FeatureCard(core.TOOLS[tid])
+            fc.connect('clicked', lambda c: self.open_tool(c.tool))
+            ff.append(fc)
+        self.feat_box.append(ff)
+        col.append(self.feat_box)
+
+        # sekcje narzędzi
+        self.sections = []
+        for gid, name, icon in core.TOOL_GROUPS:
+            tools = [t for t in core.TOOLS.values() if t.group == gid]
+            sec = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+            sec.append(self._section_head(name, icon, gid, len(tools)))
+            flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, column_spacing=14,
+                               row_spacing=14, min_children_per_line=1, max_children_per_line=4,
+                               valign=Gtk.Align.START)
+            cards = []
+            for t in tools:
+                card = ToolCard(t)
+                card.connect('clicked', lambda c: self.open_tool(c.tool))
+                flow.append(card)
+                cards.append(card)
+            flow.set_filter_func(lambda child: self._match(child.get_child()))
+            sec.append(flow)
+            col.append(sec)
+            self.sections.append((gid, sec, flow, cards))
+        self.empty = Adw.StatusPage(icon_name='edit-find-symbolic', title='Nic nie znaleziono',
+                                    description='Spróbuj innego słowa, np. „mp4”, „zdjęcie” albo „hasło”.',
+                                    visible=False)
+        col.append(self.empty)
+        self.nav.add(Adw.NavigationPage(title='Tux Studio', child=home, tag='home'))
+
+        bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse('max-width: 760sp'))
+        bp.add_setter(self.penguin, 'visible', False)
+        bp.add_setter(self.search, 'width-chars', 14)
+        self.add_breakpoint(bp)
 
         dt = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
         dt.connect('drop', self._on_drop)
+        dt.connect('enter', lambda *_: (self.hero.add_css_class('drag'), Gdk.DragAction.COPY)[1])
+        dt.connect('leave', lambda *_: self.hero.remove_css_class('drag'))
         home.add_controller(dt)
         key = Gtk.EventControllerKey()
         key.connect('key-pressed', self._on_key)
         self.add_controller(key)
-        self.sidebar.select_row(self.sidebar.get_row_at_index(0))
+
+    def _section_head(self, name, icon, gid, count):
+        h = Gtk.Box(spacing=10)
+        dot = Gtk.Image(icon_name=icon, pixel_size=16)
+        dot.set_size_request(30, 30)
+        dot.add_css_class('section-dot')
+        dot.add_css_class(f'g-{gid}')
+        h.append(dot)
+        h.append(label(name, 'section-title'))
+        if count:
+            c = label(str(count), 'count', valign=Gtk.Align.CENTER)
+            c.add_css_class(f'g-{gid}')
+            h.append(c)
+        return h
+
+    def _wheel_help(self):
+        pop = Gtk.Popover()
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=14, margin_bottom=14,
+                    margin_start=16, margin_end=16)
+        b.append(label('Koło Tux – bez otwierania programu', 'heading'))
+        b.append(label('Złap plik myszką w Plikach lub na pulpicie\ni w trakcie przeciągania stuknij:', 'dim-label'))
+        for key, what in (('Shift', 'zmień format (PNG, MP3, PDF…)'), ('Ctrl', 'narzędzia (kompresja, obrót…)'),
+                          ('Alt', 'akcje (kopiuj, przenieś, kosz…)')):
+            r = Gtk.Box(spacing=12)
+            k = label(key, 'kbd', width_chars=5, xalign=0.5)
+            r.append(k)
+            r.append(label(what))
+            b.append(r)
+        b.append(label('Upuść plik na wybraną opcję – gotowe.', 'dim-label'))
+        pop.set_child(b)
+        return pop
 
     def _on_key(self, ctrl, keyval, code, state):
         if self.nav.get_visible_page().get_tag() == 'home' and not self.search.has_focus():
@@ -747,41 +962,61 @@ class StudioWindow(Adw.ApplicationWindow):
     def toast(self, msg, timeout=3):
         self.toaster.add_toast(Adw.Toast(title=GLib.markup_escape_text(msg), timeout=timeout))
 
-    def _on_group(self, lb, row):
-        if row:
-            self.group = row.gid
-            self.flow.invalidate_filter()
-            self.split.set_show_content(True)
-            self.nav.pop_to_tag('home')
+    def _set_group(self, gid):
+        self.group = gid
+        self._apply_filter()
 
-    def _filter(self, child):
-        card = child.get_child()
+    def _match(self, card):
         t = card.tool
         q = fold(self.search.get_text().strip())
         ok = (self.group == 'all' or t.group == self.group) and (not q or all(w in card.search for w in q.split()))
         if self.files:
             ok = ok and t.accepts_files(self.files if t.multi else self.files[:1])
-        GLib.idle_add(self._update_empty)
         return ok
 
-    def _update_empty(self):
-        any_visible = any(c.get_parent().get_child_visible() for c in self.cards)
-        self.empty.set_visible(not any_visible)
-        return False
+    def _apply_filter(self):
+        any_vis = False
+        for gid, sec, flow, cards in self.sections:
+            flow.invalidate_filter()
+            vis = any(self._match(c) for c in cards)
+            sec.set_visible(vis)
+            any_vis = any_vis or vis
+        q = self.search.get_text().strip()
+        self.feat_box.set_visible(self.group == 'all' and not q and not self.files)
+        self.empty.set_visible(not any_vis)
 
     def set_files(self, files):
         self.files = files
+        while (c := self.hero_files.get_first_child()):
+            self.hero_files.remove(c)
         if files:
-            names = os.path.basename(files[0]) if len(files) == 1 else core.plural_files(len(files))
-            self.files_lab.set_label(f'Wybrano: {names} – pokazuję pasujące narzędzia')
-            self.hero.set_label('Co zrobić z tym plikiem?' if len(files) == 1 else 'Co zrobić z tymi plikami?')
+            for f in files[:3]:
+                self.hero_files.append(label(os.path.basename(f), 'file-chip', ellipsize=Pango.EllipsizeMode.MIDDLE,
+                                             max_width_chars=28))
+            if len(files) > 3:
+                self.hero_files.append(label(f'+{len(files) - 3}', 'file-chip'))
+            self.hero_title.set_label('Co zrobić z tym plikiem?' if len(files) == 1 else 'Co zrobić z tymi plikami?')
+            self.hero_sub.set_label('Pokazuję tylko narzędzia, które pasują. Wybierz jedno.')
         else:
-            self.hero.set_label('Co dziś robimy?')
-        self.files_bar.set_visible(bool(files))
-        self.flow.invalidate_filter()
+            self.hero_title.set_label('Co dziś robimy?')
+            self.hero_sub.set_label('75 narzędzi do PDF, wideo, audio i zdjęć. Wszystko działa na tym komputerze – '
+                                    'nic nie jest wysyłane do internetu.')
+        self.hero_files.set_visible(bool(files))
+        self.clear_btn.set_visible(bool(files))
+        self._apply_filter()
         self.nav.pop_to_tag('home')
 
+    def _pick_files(self):
+        def done(d, res):
+            try:
+                files = d.open_multiple_finish(res)
+            except GLib.Error:
+                return
+            self.set_files([files.get_item(i).get_path() for i in range(files.get_n_items())])
+        Gtk.FileDialog(title='Wybierz pliki').open_multiple(self, None, done)
+
     def _on_drop(self, target, value, x, y):
+        self.hero.remove_css_class('drag')
         self.set_files([f.get_path() for f in value.get_files() if f.get_path()])
         return True
 
@@ -797,7 +1032,7 @@ class StudioApp(Adw.Application):
     def do_startup(self):
         Adw.Application.do_startup(self)
         css = Gtk.CssProvider()
-        css.load_from_string(CSS)
+        css.load_from_string(palette_css())
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css,
                                                   Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)  # ponad motyw z ~/.config/gtk-4.0
         about = Gio.SimpleAction.new('about', None)

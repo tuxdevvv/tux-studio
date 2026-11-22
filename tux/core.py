@@ -232,7 +232,8 @@ def convert_image(src, fmt, ctx, out=None):
 
 def soffice(ctx, src, spec, ext, infilter=None, out=None):
     tmpd = ctx.tmp('lo-out')
-    profile = Path(tempfile.gettempdir()) / f'tux-lo-{os.getuid()}'
+    profile = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'tux' / 'lo-profile'
+    profile.mkdir(mode=0o700, parents=True, exist_ok=True)  # prywatny profil, nie wspólny /tmp
     args = ['soffice', f'-env:UserInstallation=file://{profile}', '--headless', '--norestore']
     if infilter:
         args.append(f'--infilter={infilter}')
@@ -288,7 +289,10 @@ def extract_archive(ctx, src, outd=None):
     os.makedirs(outd, exist_ok=True)
     if src.lower().endswith(('.zip', '.tar', '.tgz', '.tbz2', '.txz', '.tar.gz', '.tar.bz2', '.tar.xz')):
         try:
-            shutil.unpack_archive(src, outd)  # tar: filtr 'data' domyślnie (Python 3.14+), blokuje ../ ścieżki
+            if src.lower().endswith('.zip'):
+                shutil.unpack_archive(src, outd)  # zipfile sam odrzuca ścieżki ../ i absolutne
+            else:
+                shutil.unpack_archive(src, outd, filter='data')  # blokuje ../, linki i pliki poza outd
             return outd
         except (shutil.ReadError, ValueError):
             pass

@@ -35,6 +35,14 @@ R_OUT, R_IN, R_CENTER = 196, 78, 70
 MAX_ITEMS = 8
 MODES = {'convert': ('Konwertuj', '⇧'), 'tools': ('Narzędzia', 'Ctrl'), 'actions': ('Akcje', 'Alt')}
 ACCENT = (1.0, 0.54, 0.12)  # mandarynka
+MODE_GRAD = {'convert': ((1.0, 0.72, 0.30), (1.0, 0.40, 0.22)), 'tools': ((0.72, 0.60, 1.0), (0.43, 0.29, 1.0)),
+             'actions': ((0.30, 0.90, 0.64), (0.04, 0.62, 0.43))}
+
+
+def stop(offset, color):
+    st = Gsk.ColorStop()
+    st.offset, st.color = offset, color
+    return st
 
 
 def rgba(r, g, b, a=1.0):
@@ -367,11 +375,17 @@ def draw_wheel(s, w, dark):
         r0, r1 = R_IN + ox * 0, R_OUT
         path = sector_path(cx + ox, cy + oy, r0, r1, mid - step / 2, mid + step / 2, 6 if n > 1 else 0)
         s.push_opacity(appear * fire_dim)
-        col = mix(pal['seg'], (*ACCENT, 1.0), h)
-        s.append_fill(path, Gsk.FillRule.WINDING, rgba(*col))
-        if h > 0.01:  # delikatny połysk na górze wycinka
+        s.append_fill(path, Gsk.FillRule.WINDING, rgba(*pal['seg']))
+        if h > 0.01:  # gradient w kolorze trybu, od środka na zewnątrz
+            ga, gb = MODE_GRAD[w.mode]
+            s.push_opacity(h)
             s.push_fill(path, Gsk.FillRule.WINDING)
-            s.append_color(rgba(1, 1, 1, 0.10 * h), Graphene.Rect().init(0, 0, SIZE, cy + oy))
+            s.append_linear_gradient(
+                Graphene.Rect().init(0, 0, SIZE, SIZE),
+                Graphene.Point().init(cx + math.cos(mid) * R_IN, cy + math.sin(mid) * R_IN),
+                Graphene.Point().init(cx + math.cos(mid) * R_OUT, cy + math.sin(mid) * R_OUT),
+                [stop(0, rgba(*gb)), stop(1, rgba(*ga))])
+            s.pop()
             s.pop()
         # etykieta
         rm = (R_IN + R_OUT) / 2 + 4
@@ -391,7 +405,7 @@ def draw_wheel(s, w, dark):
     # środek
     cpath = circle_path(cx, cy, R_CENTER)
     s.append_fill(cpath, Gsk.FillRule.WINDING, rgba(*pal['center']))
-    s.append_stroke(cpath, Gsk.Stroke.new(1), rgba(*pal['line']))
+    s.append_stroke(cpath, Gsk.Stroke.new(2), rgba(*MODE_GRAD[w.mode][1], 0.55))
     title, _ = MODES[w.mode]
     hov = w.items[w.hovered] if 0 <= w.hovered < n else None
     text(s, w, title, 'Inter, Cantarell, sans Bold 13', rgba(*pal['fg'], 0.95), cx, cy - 27)
@@ -414,7 +428,7 @@ def draw_wheel(s, w, dark):
         rr = Gsk.RoundedRect()
         rr.init_from_rect(Graphene.Rect().init(kx, cy + 23, kw, 20), 6)
         s.push_rounded_clip(rr)
-        s.append_color(rgba(*ACCENT, 1) if active else rgba(*pal['seg'][:3], pal['seg'][3] * 2.2),
+        s.append_color(rgba(*MODE_GRAD[mode][1]) if active else rgba(*pal['seg'][:3], pal['seg'][3] * 2.2),
                        Graphene.Rect().init(kx, cy + 23, kw, 20))
         s.pop()
         text(s, w, cap, 'Inter, Cantarell, sans Bold 8.5',
