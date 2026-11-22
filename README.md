@@ -8,7 +8,7 @@ i upuszczasz go na wybraną opcję.
 ```bash
 sudo dnf install ffmpeg ImageMagick libreoffice ghostscript poppler-utils 7zip python3-gobject gtk4 libadwaita
 sudo dnf install qpdf ocrmypdf tesseract-langpack-pol   # opcjonalnie: dodatkowe narzędzia PDF
-git clone https://github.com/<konto>/tux-studio.git ~/Vibe-Code/Tux-Studio
+git clone https://github.com/tuxdevvv/tux-studio.git ~/Vibe-Code/Tux-Studio
 cd ~/Vibe-Code/Tux-Studio && ./install.sh
 ```
 Potem wyloguj się i zaloguj ponownie, żeby GNOME włączył rozszerzenie koła.
