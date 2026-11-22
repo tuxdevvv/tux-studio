@@ -1,0 +1,7 @@
+{
+  "uuid": "tux-wheel@tuxstudio.github.io",
+  "name": "Tux Wheel",
+  "description": "Przeciągnij plik i stuknij Shift (konwersja), Ctrl (narzędzia) lub Alt (akcje), żeby otworzyć koło Tux.",
+  "shell-version": ["48", "49", "50", "51"],
+  "version": 1
+}
