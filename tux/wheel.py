@@ -21,6 +21,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gsk, Gtk, Pango  # noqa
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tux import core  # noqa: E402
+from tux import settings  # noqa: E402
 
 APP_ID = 'io.github.tuxstudio.Wheel'
 OBJ_PATH = '/io/github/tuxstudio/Wheel/Control'
@@ -499,6 +500,8 @@ class WheelApp(Adw.Application):
         if self.hide_pending:
             GLib.source_remove(self.hide_pending)
             self.hide_pending = 0
+        settings.apply_theme()  # ten sam motyw co w Tux Studio (mógł się zmienić od ostatniego razu)
+        self.widget.dark = Adw.StyleManager.get_default().get_dark()
         self.widget.reset(mode if mode in MODES else 'convert')
         self.win.present()
 

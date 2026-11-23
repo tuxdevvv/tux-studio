@@ -16,6 +16,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tux import core  # noqa: E402
+from tux import settings  # noqa: E402
 from tux.wheel import show_in_folder  # noqa: E402
 
 APP_ID = 'io.github.tuxstudio.Studio'
@@ -157,6 +158,8 @@ button.start-btn { color: white; font-weight: 800; border-radius: 999px; padding
   background: linear-gradient(135deg, @A, @B); box-shadow: 0 14px 28px -14px @B; }
 
 /* ---------- drobiazgi: płynne przewijanie i pole wyszukiwania ---------- */
+button.theme-btn { border-radius: 999px; transition: all 300ms @E; }
+button.theme-btn:hover { background: alpha(@B, .12); color: @B; }
 searchbar entry, headerbar entry { border-radius: 999px; transition: all 300ms @E; }
 headerbar entry:focus-within { box-shadow: 0 0 0 3px alpha(@B, .25); }
 """.replace('@A', BLUE_A).replace('@B', BLUE_B).replace('@E', EASE)
@@ -862,8 +865,23 @@ class StudioWindow(Adw.ApplicationWindow):
         self.search.connect('search-changed', lambda *_: self._apply_filter())
         hb.set_title_widget(self.search)
         menu = Gio.Menu()
-        menu.append('O programie', 'app.about')
-        hb.pack_end(Gtk.MenuButton(icon_name='open-menu-symbolic', menu_model=menu))
+        themes = Gio.Menu()
+        themes.append('Motyw systemowy', 'app.theme::system')
+        themes.append('Jasny', 'app.theme::light')
+        themes.append('Ciemny', 'app.theme::dark')
+        menu.append_section('Wygląd', themes)
+        about = Gio.Menu()
+        about.append('O programie', 'app.about')
+        menu.append_section(None, about)
+        hb.pack_end(Gtk.MenuButton(icon_name='open-menu-symbolic', menu_model=menu, tooltip_text='Menu'))
+        # szybki przełącznik jasny/ciemny
+        self.theme_btn = Gtk.Button(valign=Gtk.Align.CENTER)
+        self.theme_btn.add_css_class('flat')
+        self.theme_btn.add_css_class('theme-btn')
+        self.theme_btn.connect('clicked', lambda *_: app.toggle_theme())
+        hb.pack_end(self.theme_btn)
+        Adw.StyleManager.get_default().connect('notify::dark', lambda *_: self._update_theme_btn())
+        self._update_theme_btn()
         home.add_top_bar(hb)
 
         scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
@@ -970,6 +988,11 @@ class StudioWindow(Adw.ApplicationWindow):
         key = Gtk.EventControllerKey()
         key.connect('key-pressed', self._on_key)
         self.add_controller(key)
+
+    def _update_theme_btn(self):
+        dark = Adw.StyleManager.get_default().get_dark()
+        self.theme_btn.set_icon_name('weather-clear-symbolic' if dark else 'weather-clear-night-symbolic')
+        self.theme_btn.set_tooltip_text('Włącz jasny motyw' if dark else 'Włącz ciemny motyw')
 
     def _section_head(self, name, icon, gid, count):
         h = Gtk.Box(spacing=10)
@@ -1094,10 +1117,27 @@ class StudioApp(Adw.Application):
         sm.connect('notify::dark', lambda *_: self._apply_dark())
         self._dark_on = False
         self._apply_dark()
+        self.theme_action = Gio.SimpleAction.new_stateful('theme', GLib.VariantType.new('s'),
+                                                          GLib.Variant('s', settings.theme()))
+        self.theme_action.connect('change-state', self._on_theme)
+        self.add_action(self.theme_action)
+        settings.apply_theme()
         about = Gio.SimpleAction.new('about', None)
         about.connect('activate', self._about)
         self.add_action(about)
         self.set_accels_for_action('window.close', ['<Ctrl>w', '<Ctrl>q'])
+
+    def _on_theme(self, action, value):
+        name = value.get_string()
+        if name not in settings.THEMES:
+            return
+        action.set_state(value)
+        settings.apply_theme(name)
+        settings.save(theme=name)
+
+    def toggle_theme(self):
+        dark = Adw.StyleManager.get_default().get_dark()
+        self.theme_action.change_state(GLib.Variant('s', 'light' if dark else 'dark'))
 
     def _apply_dark(self):
         dark = Adw.StyleManager.get_default().get_dark()
