@@ -42,5 +42,5 @@ Testowa sesja GNOME **musi** mieć własny XDG_RUNTIME_DIR. Inaczej zostawia
 - Usuwanie tła: szybki model isnet (~4 s) domyślnie, duży bria (~30 s) jako opcja.
 
 ## Pomysły na dalej
-- Konwerter dokumentów: pokazywać w Studio tylko formaty pasujące do wybranego pliku.
+- (zrobione) Konwertery pokazują tylko formaty pasujące do dodanych plików (Opt.choices_for).
 - Brak w tej wersji: edycja tekstu w PDF, porównywanie PDF, kamera internetowa, zamiana tekstu na mowę.

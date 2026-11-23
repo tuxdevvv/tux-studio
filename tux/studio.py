@@ -324,6 +324,7 @@ class ToolPage(Adw.NavigationPage):
         g = tool.group
         self.files = [f for f in files if tool.accepts_files([f]) or tool.multi]
         self.values = tool.defaults()
+        self.choice_rows = []
         self.ctx = None
         self._pulse = 0
 
@@ -593,10 +594,12 @@ class ToolPage(Adw.NavigationPage):
             row.add_suffix(reset)
             return row
         if o.kind == 'choice':
-            row = Adw.ComboRow(title=o.label, model=Gtk.StringList.new([lbl for _, lbl in o.choices]))
-            keys = [k for k, _ in o.choices]
-            row.set_selected(keys.index(o.default) if o.default in keys else 0)
-            row.connect('notify::selected', lambda r, _: self._set(o.key, keys[r.get_selected()]))
+            row = Adw.ComboRow(title=o.label)
+            row.keys = []
+            row.connect('notify::selected', lambda r, _: r.keys and r.get_selected() < len(r.keys) and
+                        self._set(o.key, r.keys[r.get_selected()]))
+            self.choice_rows.append((o, row))
+            self._fill_choices(o, row)
             return row
         if o.kind == 'bool':
             row = Adw.SwitchRow(title=o.label, active=bool(o.default))
@@ -633,6 +636,20 @@ class ToolPage(Adw.NavigationPage):
         row.connect('changed', lambda r: self._set(o.key, r.get_text()))
         return row
 
+    def _fill_choices(self, o, row):
+        """Pokaż tylko wybory pasujące do dodanych plików (np. TXT nie da się zapisać jako XLSX)."""
+        choices = o.available(self.files)
+        keys = [k for k, _ in choices]
+        if keys == row.keys:
+            return
+        cur = self.values.get(o.key)
+        want = cur if cur in keys else (o.default if o.default in keys else keys[0])
+        row.keys = []  # na czas podmiany modelu ignoruj notify::selected
+        row.set_model(Gtk.StringList.new([lbl for _, lbl in choices]))
+        row.keys = keys
+        row.set_selected(keys.index(want))
+        self._set(o.key, want)
+
     def _pick_files(self):
         dlg = Gtk.FileDialog(title='Wybierz pliki')
         exts = sorted(e for e, c in core.EXT.items() if c in self.tool.accepts or e in self.tool.accepts)
@@ -667,6 +684,8 @@ class ToolPage(Adw.NavigationPage):
         return self.tool.name if n <= 1 or self.tool.multi else f'{self.tool.name} · {core.plural_files(n)}'
 
     def _refresh_files(self):
+        for o, row in self.choice_rows:
+            self._fill_choices(o, row)
         for r in self.file_rows:
             self.files_group.remove(r)
         self.file_rows = []

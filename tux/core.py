@@ -401,9 +401,18 @@ def convert(src, fmt, ctx):
 class Opt:
     """Opcja narzędzia. kind: choice | text | number | slider | bool | file | password"""
 
-    def __init__(self, key, label, kind='choice', default=None, choices=(), lo=0, hi=100, step=1, hint=''):
+    def __init__(self, key, label, kind='choice', default=None, choices=(), lo=0, hi=100, step=1, hint='',
+                 choices_for=None):
         self.key, self.label, self.kind, self.default = key, label, kind, default
         self.choices, self.lo, self.hi, self.step, self.hint = list(choices), lo, hi, step, hint
+        self.choices_for = choices_for  # f(pliki) -> klucze pasujące do wybranych plików (None = wszystkie)
+
+    def available(self, paths):
+        """Wybory pasujące do plików, w kolejności z definicji."""
+        if not self.choices_for or not paths:
+            return list(self.choices)
+        ok = self.choices_for(paths)
+        return [(k, lbl) for k, lbl in self.choices if k in ok] or list(self.choices)
 
 
 class Tool:
@@ -461,6 +470,18 @@ def tools_for(paths, wheel_only=False):
     return [t for t in TOOLS.values() if (t.wheel or not wheel_only) and t.accepts_files(paths) and not t.missing()]
 
 
+def _fmt_for(extra=()):
+    """choices_for dla konwerterów: formaty z TARGETS pasujące do WSZYSTKICH plików, bez ich własnego formatu."""
+    def f(paths):
+        sets = []
+        for p in paths:
+            fm = set(TARGETS.get(category(p), [])) | set(extra)
+            fm.discard({'jpeg': 'jpg', 'tif': 'tiff', 'htm': 'html'}.get(ext_of(p), ext_of(p)))
+            sets.append(fm)
+        return set.intersection(*sets) if sets else set()
+    return f
+
+
 def convert_tool(fmt):
     """Narzędzie-konwersja dla koła (nie trafia do rejestru)."""
     return Tool(f'conv-{fmt}', f'Zapisz jako {fmt_label(fmt)}', '', '', 'convert', ['*'],
@@ -513,7 +534,8 @@ V = ['video']
 
 
 @tool('v-convert', 'Konwerter wideo', 'MP4, MOV, MKV, WEBM, AVI, GIF lub sam dźwięk.', 'video-x-generic-symbolic',
-      'video', V, opts=[Opt('fmt', 'Format', default='mp4', choices=[(f, fmt_label(f)) for f in TARGETS['video']])])
+      'video', V, opts=[Opt('fmt', 'Format', default='mp4', choices=[(f, fmt_label(f)) for f in TARGETS['video']],
+                        choices_for=_fmt_for())])
 def _v_convert(p, o, c):
     return convert(p, o['fmt'], c)
 
@@ -715,7 +737,8 @@ def _aenc(c, p, out, af=None, pre=()):
 
 
 @tool('a-convert', 'Konwerter audio', 'MP3, M4A, WAV, FLAC, OGG, OPUS, AIFF.', 'audio-x-generic-symbolic', 'audio', A,
-      opts=[Opt('fmt', 'Format', default='mp3', choices=[(f, fmt_label(f)) for f in TARGETS['audio']])])
+      opts=[Opt('fmt', 'Format', default='mp3', choices=[(f, fmt_label(f)) for f in TARGETS['audio']],
+                choices_for=_fmt_for())])
 def _a_convert(p, o, c):
     return convert(p, o['fmt'], c)
 
@@ -808,7 +831,8 @@ def _magick(c, p, ops, suffix, ext=None):
 
 
 @tool('i-convert', 'Konwerter obrazów', 'JPG, PNG, WEBP, AVIF, HEIC, TIFF, ICO, PDF…', 'image-x-generic-symbolic',
-      'image', I, opts=[Opt('fmt', 'Format', default='jpg', choices=[(f, fmt_label(f)) for f in TARGETS['image']])])
+      'image', I, opts=[Opt('fmt', 'Format', default='jpg', choices=[(f, fmt_label(f)) for f in TARGETS['image']],
+                        choices_for=_fmt_for())])
 def _i_convert(p, o, c):
     return convert(p, o['fmt'], c)
 
@@ -1339,8 +1363,9 @@ def _jpg_pdf(paths, o, c):
       opts=[Opt('fmt', 'Format', default='pdf', choices=[('pdf', 'PDF'), ('docx', 'Word (DOCX)'), ('odt', 'ODT'),
                                                          ('xlsx', 'Excel (XLSX)'), ('ods', 'ODS'), ('csv', 'CSV'),
                                                          ('pptx', 'PowerPoint (PPTX)'), ('odp', 'ODP'),
-                                                         ('txt', 'Tekst'), ('html', 'HTML'),
-                                                         ('png', 'Obrazy stron (PNG)')])])
+                                                         ('txt', 'Tekst'), ('html', 'HTML'), ('rtf', 'RTF'),
+                                                         ('png', 'Obrazy stron (PNG)')],
+                choices_for=_fmt_for(extra=('pdf', 'png')))])
 def _d_convert(p, o, c):
     cat = category(p)
     ok = TARGETS.get(cat, []) + ['pdf', 'png']
@@ -1352,7 +1377,8 @@ def _d_convert(p, o, c):
 
 
 @tool('s-convert', 'Konwerter napisów', 'SRT ↔ VTT ↔ ASS, albo sam tekst.', 'media-view-subtitles-symbolic', 'doc',
-      ['subs'], opts=[Opt('fmt', 'Format', default='srt', choices=[(f, fmt_label(f)) for f in TARGETS['subs']])])
+      ['subs'], opts=[Opt('fmt', 'Format', default='srt', choices=[(f, fmt_label(f)) for f in TARGETS['subs']],
+                          choices_for=_fmt_for())])
 def _s_convert(p, o, c):
     return convert(p, o['fmt'], c)
 
