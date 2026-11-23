@@ -1,6 +1,6 @@
 """Self-check silnika: generuje próbki i uruchamia każde narzędzie + każdą konwersję.
 Uruchom: python3 tests/test_core.py   (ok. 1-2 min, LibreOffice jest wolny)"""
-import os, sys, subprocess, tempfile, time, traceback
+import os, sys, shutil, subprocess, tempfile, time, traceback
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 from tux import core
 
@@ -10,6 +10,8 @@ assert core._atempo(4) == 'atempo=2.0,atempo=2.0'
 assert core.category('a.JPG') == 'image' and core.common_category(['a.png', 'b.mp3']) == 'mixed'
 
 D = tempfile.mkdtemp(prefix='tux-test-')
+# osobny profil LibreOffice: nie zaczepiaj okna LibreOffice otwartego przez użytkownika
+LO_ENV = f'-env:UserInstallation=file://{D}/lo-profil'
 def sh(*a): subprocess.run(a, check=True, capture_output=True)
 S = {}
 def mk(name, *cmd):
@@ -27,12 +29,12 @@ mk('napisy.srt', 'sh', '-c', 'printf "1\\n00:00:01,000 --> 00:00:02,000\\n<i>Cze
 mk('dok.pdf', 'magick', S['foto.jpg'], S['logo.png'], S['foto.jpg'], 'OUT')
 mk('dok2.pdf', 'magick', S['logo.png'], 'OUT')
 mk('paczka.zip', 'sh', '-c', f'cd {D} && 7z a -tzip OUT dok.txt tab.csv >/dev/null')
-mk('slajdy.pptx', 'sh', '-c', f'cp {S["dok.txt"]} {D}/s.txt && cd {D} && soffice --headless --convert-to pptx:"Impress MS PowerPoint 2007 XML" --infilter=impress_pdf_import {S["dok2.pdf"]} >/dev/null && mv dok2.pptx OUT')
+mk('slajdy.pptx', 'sh', '-c', f'cp {S["dok.txt"]} {D}/s.txt && cd {D} && soffice "{LO_ENV}" --headless --convert-to pptx:"Impress MS PowerPoint 2007 XML" --infilter=impress_pdf_import {S["dok2.pdf"]} >/dev/null && mv dok2.pptx OUT')
 mk('strona.html', 'sh', '-c', 'printf "<h1>Tux</h1><p>Test</p>" > OUT')
 mk('dzwiek2.mp3', 'ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=600:duration=2', 'OUT')
 mk('podpis.png', 'magick', '-size', '400x120', 'xc:white', '-fill', 'navy', '-pointsize', '60', '-annotate', '+20+80', 'Kowal', 'OUT')
 mk('dane.txt', 'sh', '-c', 'printf "Umowa: Jan Kowalski\\ntel. 600 123 456\\nmail jan.kowalski@example.com\\nZostaje ten tekst.\\n" > OUT')
-mk('dane.pdf', 'sh', '-c', f'cd {D} && soffice --headless --convert-to pdf {S["dane.txt"]} >/dev/null && test -f OUT')
+mk('dane.pdf', 'sh', '-c', f'cd {D} && soffice "{LO_ENV}" --headless --convert-to pdf {S["dane.txt"]} >/dev/null && test -f OUT')
 S['heic'] = None
 
 OPTS = {'v-music': {'music': S['dzwiek.wav']}, 'v-trim': {'start': '0:00:00.5', 'end': '0:00:02'},
@@ -81,6 +83,9 @@ for t in core.TOOLS.values():
         check(t.id, lambda: t.run([S['foto.jpg']], {'b': 10, 'c': 10, 's': 140, 'w': 20, 'sh': 1, 'vig': True})); continue
     if not cand: print('  ?? brak próbki dla', t.id); continue
     files = [S[f] for f in cand] if t.multi else [S[cand[0]]]
+    if t.inplace:  # np. zmiana nazw działa na oryginałach – testuj na kopiach
+        cp = tempfile.mkdtemp(dir=D)
+        files = [shutil.copy(f, cp) for f in files]
     check(t.id, lambda: t.run(files, OPTS.get(t.id)))
 print(f'\n{n - len(fails)}/{n} ok, pominięte (brak programu): {len(skipped)}')
 for s in skipped: print('   -', s)

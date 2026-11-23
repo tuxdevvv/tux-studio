@@ -402,7 +402,9 @@ class Opt:
     """Opcja narzędzia. kind: choice | text | number | slider | bool | file | password"""
 
     def __init__(self, key, label, kind='choice', default=None, choices=(), lo=0, hi=100, step=1, hint='',
-                 choices_for=None):
+                 choices_for=None, show_if=None, digits=None):
+        self.show_if = show_if  # (klucz, {wartości}) – opcja widoczna tylko gdy inna opcja ma jedną z tych wartości
+        self.digits = digits    # miejsca po przecinku w polu liczbowym (domyślnie wg kroku)
         self.key, self.label, self.kind, self.default = key, label, kind, default
         self.choices, self.lo, self.hi, self.step, self.hint = list(choices), lo, hi, step, hint
         self.choices_for = choices_for  # f(pliki) -> klucze pasujące do wybranych plików (None = wszystkie)
@@ -417,7 +419,11 @@ class Opt:
 
 class Tool:
     def __init__(self, id, name, desc, icon, group, accepts, fn, opts=(), multi=False, min_files=1,
-                 needs=(), wheel=False, short=None, install='', preview=False, page=None):
+                 needs=(), wheel=False, short=None, install='', preview=False, page=None, names=None,
+                 inplace=False, note=''):
+        self.names = names      # f(pliki, opcje) -> nowe nazwy (podgląd w Studio, np. zmiana nazw)
+        self.inplace = inplace  # działa na oryginałach (bez wyboru folderu zapisu), Studio daje „Cofnij”
+        self.note = note        # krótka wskazówka pod przyciskiem startu
         self.id, self.name, self.desc, self.icon, self.group = id, name, desc, icon, group
         self.preview, self.page = preview, page
         self.accepts, self.fn, self.opts, self.multi, self.min_files = set(accepts), fn, list(opts), multi, min_files
@@ -1410,6 +1416,282 @@ def _s_screen(p, o, c):
     raise ToolError('To narzędzie działa tylko w Tux Studio')
 
 
+# ================================================================ PLIKI: zmiana nazw
+def _taken_date(p):
+    """Data zrobienia zdjęcia/filmu (EXIF / metadane), a gdy brak – data modyfikacji pliku."""
+    import datetime
+    cat = category(p)
+    raw = ''
+    try:
+        if cat == 'image':
+            raw = subprocess.run(['magick', 'identify', '-format', '%[EXIF:DateTimeOriginal]', p + '[0]'],
+                                 capture_output=True, text=True, timeout=15).stdout.strip()
+        elif cat in ('video', 'audio'):
+            raw = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format_tags=creation_time',
+                                  '-of', 'csv=p=0', p], capture_output=True, text=True, timeout=15).stdout.strip()
+    except Exception:
+        raw = ''
+    m = re.match(r'(\d{4})[:-](\d\d)[:-](\d\d)[ T](\d\d):(\d\d):(\d\d)', raw)
+    if m and m.group(1) != '0000':
+        d = datetime.datetime(*map(int, m.groups()))
+        if cat in ('video', 'audio'):  # metadane filmów są w UTC – przelicz na czas lokalny
+            d = d.replace(tzinfo=datetime.timezone.utc).astimezone().replace(tzinfo=None)
+        return d
+    return datetime.datetime.fromtimestamp(os.path.getmtime(p))
+
+
+def _rename_order(paths, o):
+    if o['sort'] == 'name':
+        return sorted(paths, key=lambda p: os.path.basename(p).lower())
+    if o['sort'] == 'date':
+        return sorted(paths, key=_taken_date)
+    return list(paths)
+
+
+def rename_plan(paths, o):
+    """Lista (stara ścieżka, nowa nazwa) w kolejności wyników. Nie dotyka dysku."""
+    order = _rename_order(paths, o)
+    plan, used = [], set()
+    width = int(o['digits'])
+    for i, p in enumerate(order):
+        stem, ext = os.path.splitext(os.path.basename(p))
+        if os.path.isdir(p):
+            stem, ext = os.path.basename(p), ''
+        mode = o['mode']
+        if mode == 'number':
+            base = o['text'].strip() or 'Plik'
+            new = f"{base} {int(o['start']) + i:0{width}d}"
+        elif mode == 'date':
+            new = _taken_date(p).strftime('%Y-%m-%d %H.%M.%S')
+        elif mode == 'replace':
+            new = stem.replace(o['find'], o['repl']) if o['find'] else stem
+        else:  # case
+            new = {'lower': stem.lower(), 'upper': stem.upper(), 'title': stem.title()}[o['case']]
+        new = re.sub(r'[/\x00]', '-', new).strip() or stem
+        cand, k = new + ext, 2
+        while cand.lower() in used:  # te same nazwy w obrębie zmiany (np. dwa zdjęcia z tej samej sekundy)
+            cand, k = f'{new} ({k}){ext}', k + 1
+        used.add(cand.lower())
+        plan.append((p, cand))
+    return plan
+
+
+def _rename_names(paths, o):
+    order = {p: n for p, n in rename_plan(paths, o)}
+    return [order[p] for p in paths]
+
+
+@tool('f-rename', 'Zmień nazwy plików', 'Wiele plików naraz: numery, data zdjęcia, zamiana tekstu.',
+      'document-edit-symbolic', 'files', ['*'], multi=True, inplace=True, names=_rename_names,
+      opts=[Opt('mode', 'Nowa nazwa', default='number',
+                choices=[('number', 'Nazwa + numer'), ('date', 'Data zdjęcia / filmu'),
+                         ('replace', 'Zamień tekst'), ('case', 'Wielkość liter')]),
+            Opt('text', 'Nazwa', 'text', 'Wakacje', show_if=('mode', {'number'})),
+            Opt('start', 'Zacznij od numeru', 'number', 1, lo=0, hi=99999, show_if=('mode', {'number'})),
+            Opt('digits', 'Cyfry w numerze', default='3', choices=[('1', '1, 2, 3…'), ('2', '01, 02…'),
+                                                                    ('3', '001, 002…'), ('4', '0001…')],
+                show_if=('mode', {'number'})),
+            Opt('find', 'Znajdź', 'text', '', show_if=('mode', {'replace'})),
+            Opt('repl', 'Zamień na', 'text', '', show_if=('mode', {'replace'})),
+            Opt('case', 'Litery', default='lower', choices=[('lower', 'małe litery'), ('upper', 'WIELKIE LITERY'),
+                                                             ('title', 'Każde Słowo Wielką')],
+                show_if=('mode', {'case'})),
+            Opt('sort', 'Kolejność', default='list', choices=[('list', 'Jak na liście'), ('name', 'Wg nazwy'),
+                                                              ('date', 'Wg daty zrobienia')],
+                show_if=('mode', {'number', 'date'}))])
+def _f_rename(paths, o, c):
+    plan = rename_plan(paths, o)
+    # dwa etapy (przez nazwy tymczasowe), żeby zamiana A↔B nie nadpisała żadnego pliku
+    tmp = []
+    for i, (p, new) in enumerate(plan):
+        t = os.path.join(os.path.dirname(p), f'.tux-zmiana-{os.getpid()}-{i}')
+        os.rename(p, t)
+        tmp.append((t, p, new))
+    outs = []
+    for t, p, new in tmp:
+        dst = os.path.join(os.path.dirname(p), new)
+        if os.path.exists(dst):
+            dst = unique(dst)
+        os.rename(t, dst)
+        outs.append(dst)
+    order = {p: d for (_t, p, _n), d in zip(tmp, outs)}
+    return [order[p] for p in paths]  # w kolejności wejścia – Studio podmienia listę plików i umie cofnąć
+
+
+# ================================================================ WYDRUK W WYMIARZE
+PAPER = {'a4': (595.28, 841.89), 'a5': (419.53, 595.28), 'letter': (612.0, 792.0)}
+CM = 72 / 2.54  # punkty PDF na centymetr
+
+
+def _images_from(p, c):
+    """Obrazy do wydruku: plik graficzny albo zdjęcia wyciągnięte z PDF (a gdy ich brak – strony jako obrazy)."""
+    if category(p) == 'image':
+        return [_img_input(p, c, first_frame=True)]
+    d = c.tmp(f'pdfimg-{len(os.listdir(c.tmp()))}')
+    os.makedirs(d)
+    lst = subprocess.run(['pdfimages', '-list', p], capture_output=True, text=True).stdout.splitlines()[2:]
+    keep = set()
+    for i, line in enumerate(lst):
+        f = line.split()
+        # kolumny: page num type width height … – bierzemy prawdziwe obrazy (nie maski) większe niż ikonki
+        if len(f) > 4 and f[2] == 'image' and int(f[3]) * int(f[4]) >= 150 * 150:
+            keep.add(i)
+    if keep:
+        c.run(['pdfimages', '-png', p, os.path.join(d, 'img')])
+        files = sorted(os.listdir(d))
+        found = [os.path.join(d, f) for i, f in enumerate(files) if i in keep]
+        for t in found:  # skan całej strony: zostaw samo zdjęcie, bez jednolitego białego marginesu
+            c.run(['magick', t, '-bordercolor', 'white', '-border', '1', '-fuzz', '3%', '-trim', '+repage', t])
+        if found:
+            return found
+    c.run(['pdftoppm', '-r', '300', '-png', p, os.path.join(d, 'strona')])
+    out = []
+    for f in sorted(os.listdir(d)):
+        t = os.path.join(d, f)
+        c.run(['magick', t, '-fuzz', '3%', '-trim', '+repage', t])  # obetnij białe marginesy strony
+        out.append(t)
+    return out
+
+
+def _prepare_image(src, c, w_cm, h_cm, fit, dpi=300):
+    """Obraz przycięty/przeskalowany do pola w×h cm (300 dpi). Zwraca (png, jpg|None, w_pt, h_pt)."""
+    info = subprocess.run(['magick', 'identify', '-format', '%w %h %[opaque]', src], capture_output=True,
+                          text=True).stdout.split()
+    iw, ih = int(info[0]), int(info[1])
+    opaque = len(info) < 3 or info[2].lower() == 'true'
+    if not h_cm:
+        h_cm = w_cm * ih / iw
+    if not w_cm:
+        w_cm = h_cm * iw / ih
+    W, H = max(1, round(w_cm / 2.54 * dpi)), max(1, round(h_cm / 2.54 * dpi))
+    if fit == 'cover':
+        ops = ['-resize', f'{W}x{H}^', '-gravity', 'center', '-extent', f'{W}x{H}']
+    elif fit == 'stretch':
+        ops = ['-resize', f'{W}x{H}!']
+    else:  # contain: zmieść w polu, zachowaj proporcje
+        ops = ['-resize', f'{W}x{H}']
+    n = len(os.listdir(c.tmp()))
+    png = c.tmp(f'druk{n}.png')
+    c.run(['magick', src, '-auto-orient', *ops, png])
+    pw, ph = map(int, subprocess.run(['magick', 'identify', '-format', '%w %h', png], capture_output=True,
+                                     text=True).stdout.split())
+    jpg = None
+    if opaque:  # zdjęcie bez przezroczystości: osadź jako JPEG (mały PDF)
+        jpg = c.tmp(f'druk{n}.jpg')
+        c.run(['magick', png, '-quality', '92', jpg])
+    return png, jpg, pw / dpi * 2.54 * CM, ph / dpi * 2.54 * CM
+
+
+def _shelf(items, pw, ph, margin, gap):
+    """Rozkład pól (w, h) na stronach rzędami. Zwraca listę stron: [(x, y, indeks), ...]."""
+    pages, cur, x, y, row_h = [], [], margin, margin, 0
+    for i, (w, h) in enumerate(items):
+        if x + w > pw - margin + 0.01 and x > margin:  # nowy rząd
+            x, y, row_h = margin, y + row_h + gap, 0
+        if y + h > ph - margin + 0.01 and cur:          # nowa strona
+            pages.append(cur)
+            cur, x, y, row_h = [], margin, margin, 0
+        cur.append((x, y, i))
+        x += w + gap
+        row_h = max(row_h, h)
+    if cur:
+        pages.append(cur)
+    return pages
+
+
+@tool('i-print', 'Wydruk w wymiarze', 'Zdjęcie (także z PDF) w dokładnych centymetrach na kartce A4.',
+      'document-print-symbolic', 'image', ['image', 'pdf'], multi=True,
+      note='Drukuj w skali 100% („Rzeczywisty rozmiar”), bez dopasowania do strony.',
+      opts=[Opt('w', 'Szerokość (cm)', 'number', 10, lo=0, hi=60, step=0.1, digits=1),
+            Opt('h', 'Wysokość (cm, 0 = proporcjonalnie)', 'number', 0, lo=0, hi=60, step=0.1, digits=1),
+            Opt('fit', 'Dopasowanie', default='cover',
+                choices=[('cover', 'Przytnij do wymiaru'), ('contain', 'Zmieść bez cięcia'),
+                         ('stretch', 'Rozciągnij')]),
+            Opt('layout', 'Układ', default='one',
+                choices=[('one', 'Jeden na stronę'),
+                         ('pack', 'Wszystkie obok siebie'),
+                         ('fill', 'Cała strona kopii')]),
+            Opt('paper', 'Papier', default='a4', choices=[('a4', 'A4'), ('a5', 'A5'), ('letter', 'Letter')]),
+            Opt('marks', 'Linie do cięcia', 'bool', True)])
+def _i_print(paths, o, c):
+    import cairo
+    w_cm, h_cm = round(float(o['w']), 2), round(float(o['h']), 2)
+    if w_cm <= 0 and h_cm <= 0:
+        raise ToolError('Podaj szerokość albo wysokość')
+    srcs = [img for p in paths for img in _images_from(p, c)]
+    if not srcs:
+        raise ToolError('Nie znalazłem żadnego obrazu')
+    imgs = [_prepare_image(s, c, w_cm, h_cm, o['fit']) for s in srcs]
+    margin, gap = 1.0 * CM, 0.3 * CM
+    pw0, ph0 = PAPER[o['paper']]
+    for _png, _jpg, w, h in imgs:
+        if min(w, h) > min(pw0, ph0) - 2 * margin or max(w, h) > max(pw0, ph0) - 2 * margin:
+            raise ToolError(f'Obraz {w / CM:.1f} × {h / CM:.1f} cm nie zmieści się na kartce '
+                            f'(maks. {(pw0 - 2 * margin) / CM:.1f} × {(ph0 - 2 * margin) / CM:.1f} cm)')
+
+    def layout(pw, ph):
+        if o['layout'] == 'fill':  # każdy obraz: tyle kopii, ile wejdzie na jedną stronę
+            pages = []
+            for i, (_p, _j, w, h) in enumerate(imgs):
+                n = 200
+                pg = _shelf([(w, h)] * n, pw, ph, margin, gap)[0]
+                pages.append([(x, y, i) for x, y, _k in pg])
+            return pages
+        if o['layout'] == 'pack':
+            return _shelf([(w, h) for *_r, w, h in imgs], pw, ph, margin, gap)
+        return [[((pw - w) / 2, (ph - h) / 2, i)] for i, (*_r, w, h) in enumerate(imgs)]
+
+    def fits(pw, ph):
+        return all(w <= pw - 2 * margin + 0.01 and h <= ph - 2 * margin + 0.01 for *_r, w, h in imgs)
+
+    # orientacja: pionowa, chyba że obraz się nie mieści albo poziomo wejdzie więcej kopii / mniej stron
+    portrait, landscape = (pw0, ph0), (ph0, pw0)
+    cands = [d for d in (portrait, landscape) if fits(*d)]
+    if not cands:
+        raise ToolError('Obraz nie mieści się na kartce w żadnej orientacji')
+
+    def score(d):
+        pages = layout(*d)
+        return (len(pages), -sum(len(pg) for pg in pages) if o['layout'] == 'fill' else 0, d != portrait)
+    pw, ph = min(cands, key=score)
+    pages = layout(pw, ph)
+
+    # wyśrodkuj blok obrazów na stronie (dla układów siatki)
+    out = c.out(paths[0], 'pdf', f' (wydruk {w_cm:g}x{h_cm:g} cm)' if h_cm else f' (wydruk {w_cm:g} cm)')
+    surf = cairo.PDFSurface(out, pw, ph)
+    surf.set_metadata(cairo.PDFMetadata.CREATOR, 'Tux Studio')
+    cache = {}
+    for pg in pages:
+        if o['layout'] != 'one':
+            x1 = max(x + imgs[i][2] for x, y, i in pg)
+            y1 = max(y + imgs[i][3] for x, y, i in pg)
+            dx, dy = (pw - margin - x1) / 2, (ph - margin - y1) / 2
+            pg = [(x + dx, y + dy, i) for x, y, i in pg]
+        cr = cairo.Context(surf)
+        for x, y, i in pg:
+            png, jpg, w, h = imgs[i]
+            if i not in cache:
+                img = cairo.ImageSurface.create_from_png(png)
+                if jpg:
+                    img.set_mime_data(cairo.MIME_TYPE_JPEG, Path(jpg).read_bytes())
+                cache[i] = img
+            img = cache[i]
+            cr.save()
+            cr.translate(x, y)
+            cr.scale(w / img.get_width(), h / img.get_height())
+            cr.set_source_surface(img, 0, 0)
+            cr.paint()
+            cr.restore()
+            if o['marks']:
+                cr.set_source_rgba(0.55, 0.55, 0.55, 1)
+                cr.set_line_width(0.3)
+                cr.rectangle(x, y, w, h)
+                cr.stroke()
+        cr.show_page()
+    surf.finish()
+    return [out]
+
+
 TOOL_GROUPS = [
     ('pdf', 'PDF', 'x-office-document-symbolic'),
     ('convert', 'Konwersje', 'view-refresh-symbolic'),
@@ -1418,4 +1700,5 @@ TOOL_GROUPS = [
     ('image', 'Obrazy', 'image-x-generic-symbolic'),
     ('doc', 'Dokumenty', 'x-office-spreadsheet-symbolic'),
     ('archive', 'Archiwa', 'package-x-generic-symbolic'),
+    ('files', 'Pliki', 'folder-symbolic'),
 ]

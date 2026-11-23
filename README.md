@@ -1,6 +1,6 @@
 # Tux Studio + Tux Wheel
 
-Konwerter i narzędzia do plików dla Linuksa (GNOME): 75 narzędzi do PDF, wideo, audio i zdjęć, wszystko lokalnie.
+Konwerter i narzędzia do plików dla Linuksa (GNOME): 77 narzędzi do PDF, wideo, audio i zdjęć, wszystko lokalnie.
 Koło Tux działa tak: przeciągasz plik, przytrzymujesz **Shift** (konwersja), **Ctrl** (narzędzia) albo **Alt** (akcje)
 i upuszczasz go na wybraną opcję. Puszczenie klawisza przed upuszczeniem pliku zamyka koło (anuluj).
 

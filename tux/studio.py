@@ -28,7 +28,7 @@ GROUPS = ('all', 'pdf', 'convert', 'video', 'audio', 'image', 'doc', 'archive')
 CAT_COLORS = {
     'pdf': ('#ff8a80', '#e5484d'), 'convert': ('#ffc069', '#f08c00'), 'video': ('#b197fc', '#7048e8'),
     'audio': ('#faa2c1', '#d6336c'), 'image': ('#63e6be', '#0ca678'), 'doc': ('#74c0fc', '#1c7ed6'),
-    'archive': ('#ffd43b', '#e67700')}
+    'archive': ('#ffd43b', '#e67700'), 'files': ('#66d9e8', '#0c8599')}
 PALETTE = {'all': (BLUE_A, BLUE_B), **CAT_COLORS}
 CAT_GROUP = {'pdf': 'pdf', 'video': 'video', 'audio': 'audio', 'image': 'image', 'doc': 'doc', 'sheet': 'doc',
              'slides': 'doc', 'subs': 'video', 'archive': 'archive'}
@@ -427,11 +427,16 @@ class ToolPage(Adw.NavigationPage):
             panel.append(label('Ustawienia', 'panel-title'))
             lb = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
             lb.add_css_class('boxed-list')
+            self.opt_rows = []
             for o in tool.opts:
-                lb.append(self._opt_row(o))
+                r = self._opt_row(o)
+                self.opt_rows.append((o, r))
+                lb.append(r)
+            self._update_visibility()
             panel.append(lb)
-        panel.append(label('Zapis', 'panel-title'))
         olb = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        if not tool.inplace:
+            panel.append(label('Zapis', 'panel-title'))
         olb.add_css_class('boxed-list')
         self.out_row = Adw.ActionRow(title='Zapisz wyniki', subtitle='Obok oryginalnych plików')
         self.out_row.add_prefix(Gtk.Image(icon_name='folder-symbolic'))
@@ -441,7 +446,8 @@ class ToolPage(Adw.NavigationPage):
         self.out_row.add_suffix(ob)
         self.outdir = None
         olb.append(self.out_row)
-        panel.append(olb)
+        if not tool.inplace:
+            panel.append(olb)
         right.append(panel)
 
         self.start = Gtk.Button(child=Adw.ButtonContent(icon_name='media-playback-start-symbolic',
@@ -450,6 +456,8 @@ class ToolPage(Adw.NavigationPage):
         self.start.add_css_class(f'g-{g}')
         self.start.connect('clicked', lambda *_: self._run())
         right.append(self.start)
+        if tool.note:
+            right.append(label('ℹ️  ' + tool.note, 'dim-label', wrap=True))
 
         pc = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         pc.add_css_class('progress-card')
@@ -508,6 +516,26 @@ class ToolPage(Adw.NavigationPage):
     def _set(self, key, val):
         self.values[key] = val
         self._schedule_preview()
+        self._update_visibility()
+        if self.tool.names and self.file_rows:
+            self._update_names()
+
+    def _update_visibility(self):
+        """Pokaż tylko opcje dotyczące wybranego trybu (Opt.show_if)."""
+        for o, row in getattr(self, 'opt_rows', []):
+            if o.show_if:
+                key, vals = o.show_if
+                row.set_visible(self.values.get(key) in vals)
+
+    def _update_names(self):
+        """Podgląd nowych nazw przy każdym pliku (narzędzia z Tool.names, np. zmiana nazw)."""
+        try:
+            names = self.tool.names(self.files, self.values)
+        except Exception as e:  # np. niepełne opcje w trakcie wpisywania
+            names = [f'⚠ {e}'] * len(self.files)
+        for row, f, new in zip(self.file_rows, self.files, names):
+            same = new == os.path.basename(f)
+            row.set_subtitle(GLib.markup_escape_text('bez zmian' if same else f'→ {new}'))
 
     # ----------------------------------------------------------- podgląd
     def _schedule_preview(self):
@@ -607,6 +635,7 @@ class ToolPage(Adw.NavigationPage):
             return row
         if o.kind == 'number':
             row = Adw.SpinRow.new_with_range(o.lo, o.hi, o.step)
+            row.set_digits(o.digits if o.digits is not None else (1 if o.step < 1 else 0))
             row.set_title(o.label)
             row.set_value(o.default)
             row.connect('notify::value', lambda r, _: self._set(o.key, r.get_value()))
@@ -705,6 +734,8 @@ class ToolPage(Adw.NavigationPage):
             row.add_suffix(rm)
             self.files_group.add(row)
             self.file_rows.append(row)
+        if self.tool.names and self.files:
+            self._update_names()
         has = bool(self.files)
         self.files_group.set_visible(has)
         self.files_group.set_title('Pliki' if not has else f'Pliki · {core.plural_files(len(self.files))}')
@@ -771,6 +802,8 @@ class ToolPage(Adw.NavigationPage):
         if err:
             self.win.toast(f'Nie udało się: {err}', 6)
             return False
+        if self.tool.inplace:
+            return self._finished_inplace(outs)
         self.res_list.remove_all()
         before = sum(file_size(f) for f in self.files)
         after = sum(file_size(o) for o in outs)
@@ -793,6 +826,34 @@ class ToolPage(Adw.NavigationPage):
             self.res_list.append(row)
         self.res_rev.set_reveal_child(True)
         return False
+
+
+    def _finished_inplace(self, outs):
+        """Zmiana nazw: lista plików pokazuje nowe nazwy, toast z „Cofnij”."""
+        pairs = [(a, b) for a, b in zip(self.files, outs) if a != b]
+        self.files = list(outs)
+        self._refresh_files()
+        if not pairs:
+            self.win.toast('Nic nie zmieniono – nazwy są już takie same')
+            return False
+        t = Adw.Toast(title=f'Zmieniono nazwy: {core.plural_files(len(pairs))}', button_label='Cofnij', timeout=10)
+        t.connect('button-clicked', lambda *_: self._undo_rename(pairs))
+        self.win.toaster.add_toast(t)
+        return False
+
+    def _undo_rename(self, pairs):
+        back, bad = {}, []
+        for old, new in pairs:
+            try:
+                if os.path.exists(old):
+                    raise OSError('nazwa jest już zajęta')
+                os.rename(new, old)
+                back[new] = old
+            except OSError as e:
+                bad.append(f'{os.path.basename(new)}: {e.strerror or e}')
+        self.files = [back.get(f, f) for f in self.files]
+        self._refresh_files()
+        self.win.toast('Przywrócono poprzednie nazwy' if not bad else 'Nie wszystko cofnięto: ' + '; '.join(bad), 5)
 
 
 class Recorder(Gtk.Box):
@@ -940,7 +1001,7 @@ class StudioWindow(Adw.ApplicationWindow):
         self.hero.add_css_class('hero')
         ht = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, hexpand=True, valign=Gtk.Align.CENTER)
         self.hero_title = label('Co dziś robimy?', 'hero-title', wrap=True)
-        self.hero_sub = label('75 narzędzi do PDF, wideo, audio i zdjęć. Wszystko działa na tym komputerze – '
+        self.hero_sub = label('77 narzędzi do PDF, wideo, audio i zdjęć. Wszystko działa na tym komputerze – '
                               'nic nie jest wysyłane do internetu.', 'hero-sub', wrap=True)
         ht.append(self.hero_title)
         ht.append(self.hero_sub)
@@ -1119,7 +1180,7 @@ class StudioWindow(Adw.ApplicationWindow):
             self.hero_sub.set_label('Pokazuję tylko narzędzia, które pasują. Wybierz jedno.')
         else:
             self.hero_title.set_label('Co dziś robimy?')
-            self.hero_sub.set_label('75 narzędzi do PDF, wideo, audio i zdjęć. Wszystko działa na tym komputerze – '
+            self.hero_sub.set_label('77 narzędzi do PDF, wideo, audio i zdjęć. Wszystko działa na tym komputerze – '
                                     'nic nie jest wysyłane do internetu.')
         self.hero_files.set_visible(bool(files))
         self.clear_btn.set_visible(bool(files))

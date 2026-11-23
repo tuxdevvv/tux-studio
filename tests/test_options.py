@@ -1,6 +1,7 @@
 """Audyt opcji: każde narzędzie z KAŻDĄ wartością każdej opcji + trudne nazwy plików.
 Uruchom: python3 tests/test_options.py [--szybko]   (kilka minut; --szybko pomija wideo)"""
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,6 +12,8 @@ from tux import core  # noqa: E402
 
 FAST = '--szybko' in sys.argv
 D = tempfile.mkdtemp(prefix='tux-opcje-')
+# osobny profil LibreOffice: nie zaczepiaj okna LibreOffice otwartego przez użytkownika
+LO_ENV = f'-env:UserInstallation=file://{D}/lo-profil'
 # celowo „złośliwe” nazwy: spacje, polskie znaki, apostrof, myślnik na początku, kropki
 NAMES = {'image': "-zdjęcie z wakacji's.jpg", 'image2': 'logo.v2 final.png', 'video': 'film ąę (1).mp4',
          'video2': "-klip 'b'.mov", 'audio': 'nagranie żółw.wav', 'audio2': '-utwór 2.mp3',
@@ -45,12 +48,12 @@ with open(P['html'], 'w') as f:
 sh('magick', P['image'], P['image2'], P['image'], P['pdf'])
 sh('magick', P['image2'], 'pdf:' + P['pdf2'])
 sh('7z', 'a', '-tzip', P['archive'], P['doc'], P['sheet'])
-subprocess.run(['soffice', '--headless', '--convert-to', 'pptx:Impress MS PowerPoint 2007 XML',
+subprocess.run(['soffice', LO_ENV, '--headless', '--convert-to', 'pptx:Impress MS PowerPoint 2007 XML',
                 '--infilter=impress_pdf_import', '--outdir', D, P['pdf2']], capture_output=True)
 os.replace(os.path.join(D, '-aneks.pptx'), P['slides'])
 # PDF z prawdziwym tekstem (do zaczerniania): z dokumentu przez LibreOffice
 P['textpdf'] = os.path.join(D, 'dane osobowe.pdf')
-subprocess.run(['soffice', '--headless', '--convert-to', 'pdf', '--outdir', D, P['doc']], capture_output=True)
+subprocess.run(['soffice', LO_ENV, '--headless', '--convert-to', 'pdf', '--outdir', D, P['doc']], capture_output=True)
 os.replace(os.path.join(D, 'notatka łódź.pdf'), P['textpdf'])
 
 # wartości, których nie da się zgadnąć z definicji opcji
@@ -96,9 +99,23 @@ for t in core.TOOLS.values():
     for label, opts in variants(t):
         n += 1
         outd = tempfile.mkdtemp(dir=D, prefix='wynik-')
+        if t.inplace:  # zmiana nazw działa na oryginałach – każdy wariant na świeżych kopiach w outd
+            files = [shutil.copy(f, outd) for f in (cand if t.multi else cand[:1])]
         ts = time.time()
         # konwerter dokumentów: format niepasujący do typu pliku ma dać czytelny komunikat, nie błąd LibreOffice
         expect_err = t.id == 'd-convert' and opts.get('fmt', 'pdf') not in core.TARGETS['doc'] + ['pdf', 'png']
+        # skrajne wartości, które mają dać czytelny komunikat zamiast pliku
+        EXPECT = {('i-print', 'w=0'): 'Podaj', ('i-print', 'w=60'): 'nie zmieści', ('i-print', 'h=60'): 'nie zmieści'}
+        if (t.id, label) in EXPECT:
+            try:
+                t.run(files, opts, core.Ctx(outd))
+                fails.append(f'{t.id} [{label}]: powinno odrzucić')
+            except core.ToolError as e:
+                ok = EXPECT[(t.id, label)] in str(e)
+                print(f'  ok  {t.id:14s} {label:24s} (poprawnie odrzucone)' if ok else f'  BŁĄD {t.id} [{label}]: {e}')
+                if not ok:
+                    fails.append(f'{t.id} [{label}]: {e}')
+            continue
         if t.id == 'p-redact' and not opts.get('email', True) and not opts.get('numbers', True):
             expect_err = False
         try:

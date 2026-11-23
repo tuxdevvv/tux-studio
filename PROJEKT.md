@@ -4,7 +4,7 @@ Linuksowy odpowiednik Tangerine (macOS) + funkcje iLovePDF i 123apps. Wszystko d
 
 - **Tux Wheel**: przeciągasz plik, przytrzymujesz **Shift** (konwersja), **Ctrl** (narzędzia) lub **Alt** (akcje),
   pod kursorem pojawia się koło, upuszczasz plik na wybraną opcję.
-- **Tux Studio**: okno z 75 narzędziami (m.in. edytor zdjęć z podglądem na żywo, zaczernianie danych w PDF, dyktafon, nagrywanie ekranu) (PDF, wideo, audio, obrazy, dokumenty, archiwa). Uruchamiasz je z menu aplikacji.
+- **Tux Studio**: okno z 77 narzędziami (m.in. edytor zdjęć z podglądem na żywo, zaczernianie danych w PDF, dyktafon, nagrywanie ekranu) (PDF, wideo, audio, obrazy, dokumenty, archiwa). Uruchamiasz je z menu aplikacji.
 
 ## Budowa
 | Plik | Co robi |
@@ -18,9 +18,9 @@ Linuksowy odpowiednik Tangerine (macOS) + funkcje iLovePDF i 123apps. Wszystko d
 Dlaczego rozszerzenie? Na Waylandzie zwykła aplikacja nie widzi klawiatury w trakcie przeciągania z innego programu. Powłoka GNOME widzi.
 
 ## Testy
-- `python3 tests/test_core.py`: każda konwersja i każde narzędzie na wygenerowanych próbkach (119/119).
+- `python3 tests/test_core.py`: każda konwersja i każde narzędzie na wygenerowanych próbkach (121/121).
 - `python3 tests/test_options.py [--szybko]`: każde narzędzie z KAŻDĄ wartością każdej opcji, na plikach
-  z trudnymi nazwami (spacje, polskie znaki, apostrof, myślnik na początku) (277/277).
+  z trudnymi nazwami (spacje, polskie znaki, apostrof, myślnik na początku) (304/304).
 - `dbus-run-session -- python3 tools/e2e_inner.py <katalog-z-foto.jpg> [ffe1|ffe3|ffe9] [hold|cancel]`: pełny test
   przeciągania w niewidocznej sesji GNOME (headless, osobny XDG_RUNTIME_DIR, ustawienia w pamięci).
   `hold` = trzymam klawisz do upuszczenia (ma zadziałać), `cancel` = puszczam wcześniej (nic się nie dzieje).
@@ -40,6 +40,12 @@ Testowa sesja GNOME **musi** mieć własny XDG_RUNTIME_DIR. Inaczej zostawia
 - Hasła PDF nie trafiają do linii poleceń qpdf; walidacja strony podpisu; znak wodny z „@”.
 - Koło: terminal z listy zainstalowanych, powiadomienia o błędach akcji (kosz/przenieś/kopiuj).
 - Usuwanie tła: szybki model isnet (~4 s) domyślnie, duży bria (~30 s) jako opcja.
+
+## Nowe narzędzia (23.11.2026)
+- **Zmień nazwy plików** (kategoria Pliki): numery, data zdjęcia/filmu (EXIF, UTC→lokalny), zamiana tekstu,
+  wielkość liter; podgląd nowych nazw na liście, zmiana w dwóch etapach (A↔B bez nadpisania), „Cofnij”.
+- **Wydruk w wymiarze**: zdjęcie lub obraz z PDF w dokładnych cm na A4/A5/Letter (cairo, 300 dpi),
+  układy: jeden na stronę / obok siebie / cała strona kopii; automatyczna orientacja; linie cięcia.
 
 ## Pomysły na dalej
 - (zrobione) Konwertery pokazują tylko formaty pasujące do dodanych plików (Opt.choices_for).
