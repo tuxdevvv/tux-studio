@@ -18,9 +18,12 @@ Linuksowy odpowiednik Tangerine (macOS) + funkcje iLovePDF i 123apps. Wszystko d
 Dlaczego rozszerzenie? Na Waylandzie zwykła aplikacja nie widzi klawiatury w trakcie przeciągania z innego programu. Powłoka GNOME widzi.
 
 ## Testy
-- `python3 tests/test_core.py`: sprawdza każdą konwersję i każde narzędzie na wygenerowanych próbkach (111/111).
-- `dbus-run-session -- python3 tools/e2e_inner.py <katalog-z-foto.jpg> [ffe1|ffe3|ffe9]`: pełny test
+- `python3 tests/test_core.py`: każda konwersja i każde narzędzie na wygenerowanych próbkach (119/119).
+- `python3 tests/test_options.py [--szybko]`: każde narzędzie z KAŻDĄ wartością każdej opcji, na plikach
+  z trudnymi nazwami (spacje, polskie znaki, apostrof, myślnik na początku) (277/277).
+- `dbus-run-session -- python3 tools/e2e_inner.py <katalog-z-foto.jpg> [ffe1|ffe3|ffe9] [hold|cancel]`: pełny test
   przeciągania w niewidocznej sesji GNOME (headless, osobny XDG_RUNTIME_DIR, ustawienia w pamięci).
+  `hold` = trzymam klawisz do upuszczenia (ma zadziałać), `cancel` = puszczam wcześniej (nic się nie dzieje).
 - `tools/preview_wheel.py`, `tools/shot.py`: zrzuty koła i Studio do PNG.
 
 ## Opcjonalne dodatki
@@ -31,6 +34,13 @@ podpis i OCR dla PDF. Usuwanie tła ze zdjęć: `pip install --user "rembg[cpu,c
 Testowa sesja GNOME **musi** mieć własny XDG_RUNTIME_DIR. Inaczej zostawia
 `/run/user/1000/gnome-shell-disable-extensions`, przez co przy następnym logowaniu wyłączyłyby się rozszerzenia.
 
-## Do sprawdzenia przez użytkownika (stan na 22.11.2026)
-- Działanie koła na prawdziwym pulpicie po ponownym zalogowaniu (Pliki, pulpit, Firefox).
+## Audyt 23.11.2026 – co poprawiono
+- Równoległe konwersje LibreOffice (wspólny profil) wywracały się – teraz kolejka z blokadą pliku.
+- Konwerter dokumentów odrzuca niepasujące formaty czytelnym komunikatem (np. TXT → XLSX).
+- Hasła PDF nie trafiają do linii poleceń qpdf; walidacja strony podpisu; znak wodny z „@”.
+- Koło: terminal z listy zainstalowanych, powiadomienia o błędach akcji (kosz/przenieś/kopiuj).
+- Usuwanie tła: szybki model isnet (~4 s) domyślnie, duży bria (~30 s) jako opcja.
+
+## Pomysły na dalej
+- Konwerter dokumentów: pokazywać w Studio tylko formaty pasujące do wybranego pliku.
 - Brak w tej wersji: edycja tekstu w PDF, porównywanie PDF, kamera internetowa, zamiana tekstu na mowę.

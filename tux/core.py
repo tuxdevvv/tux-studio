@@ -946,10 +946,14 @@ def _i_collage(paths, o, c):
 
 
 @tool('i-nobg', 'Usuń tło', 'Wytnij osobę/przedmiot z tła (AI, lokalnie).', 'edit-select-symbolic', 'image', I,
-      needs=['rembg'], install='pip install --user "rembg[cpu,cli]"')
+      needs=['rembg'], install='pip install --user "rembg[cpu,cli]"',
+      opts=[Opt('model', 'Jakość', default='isnet-general-use',
+                choices=[('isnet-general-use', 'Szybko (kilka sekund)'),
+                         ('bria-rmbg', 'Najlepsza (wolno, ~30 s, pobiera 1 GB)')])])
 def _i_nobg(p, o, c):
+    # domyślny model nowego rembg (bria, 1 GB) liczy ~35 s na zdjęcie; isnet ~4 s przy dobrej jakości
     out = c.out(p, 'png', ' (bez tła)')
-    c.run(['rembg', 'i', p, out])
+    c.run(['rembg', 'i', '-m', o['model'], p, out])
     return [out]
 
 
