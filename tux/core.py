@@ -3,11 +3,13 @@
 Każde narzędzie to zwykła funkcja (plik/pliki, opcje, ctx) -> lista plików wynikowych.
 Działa synchronicznie; UI odpala je w wątku.
 """
+import fcntl
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 # ---------------------------------------------------------------- kategorie
@@ -114,7 +116,8 @@ class Ctx:
         if self.cancelled:
             raise ToolError('Anulowano')
         self.proc = subprocess.Popen(argv, stdin=subprocess.PIPE if input else subprocess.DEVNULL,
-                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                     errors='replace')
         out, err = self.proc.communicate(input)
         code = self.proc.returncode
         self.proc = None
@@ -237,7 +240,18 @@ def soffice(ctx, src, spec, ext, infilter=None, out=None):
     args = ['soffice', f'-env:UserInstallation=file://{profile}', '--headless', '--norestore']
     if infilter:
         args.append(f'--infilter={infilter}')
-    ctx.run(args + ['--convert-to', spec, '--outdir', tmpd, src])
+    # LibreOffice nie pozwala dwóm procesom używać jednego profilu (druga konwersja kończy się „kod 1”),
+    # więc kolejkujemy konwersje blokadą pliku – działa też między Tux Studio a kołem
+    with open(profile / '.tux-lock', 'w') as lock:
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if ctx.cancelled:
+                    raise ToolError('Anulowano')
+                time.sleep(0.2)
+        ctx.run(args + ['--convert-to', spec, '--outdir', tmpd, src])
     produced = os.path.join(tmpd, Path(src).stem + '.' + ext)
     if not os.path.exists(produced):
         raise ToolError('LibreOffice nie utworzył pliku')
@@ -377,6 +391,8 @@ def convert(src, fmt, ctx):
             return [extract_archive(ctx, src)]
         tmpd = extract_archive(ctx, src, ctx.tmp('unpacked'))
         items = [os.path.join(tmpd, n) for n in os.listdir(tmpd)]
+        if not items:
+            raise ToolError('Archiwum jest puste')
         return [pack(ctx, items, fmt, out=ctx.out(src, fmt))]
     raise ToolError(f'Nie umiem konwertować {ext_of(src)} → {fmt}')
 
@@ -875,7 +891,7 @@ def _i_border(p, o, c):
 def _i_watermark(p, o, c):
     return _magick(c, p, ['-gravity', o['pos'], '-fill', 'rgba(255,255,255,0.75)', '-stroke', 'rgba(0,0,0,0.35)',
                           '-strokewidth', '1', '-pointsize', '%[fx:h/22]', '-annotate', '+%[fx:h/40]+%[fx:h/40]',
-                          o['text']], ' (znak wodny)')
+                          ('\\' + o['text']) if o['text'].startswith('@') else o['text']], ' (znak wodny)')
 
 
 @tool('i-edit', 'Edytuj zdjęcie', 'Jasność, kontrast, kolory i ostrość z podglądem na żywo.',
@@ -1076,7 +1092,9 @@ def _p_protect(p, o, c):
     if not o['pw']:
         raise ToolError('Podaj hasło')
     out = c.out(p, 'pdf', ' (zabezpieczony)')
-    c.run(['qpdf', '--encrypt', o['pw'], o['pw'], '256', '--', p, out])
+    args = c.tmp('qpdf-args')  # katalog tmp ma prawa 0700
+    Path(args).write_text('\n'.join(['--encrypt', o['pw'], o['pw'], '256', '--']) + '\n', encoding='utf-8')
+    c.run(['qpdf', f'@{args}', p, out])
     return [out]
 
 
@@ -1084,7 +1102,14 @@ def _p_protect(p, o, c):
       opts=[Opt('pw', 'Hasło', 'password', '')], **QPDF)
 def _p_unlock(p, o, c):
     out = c.out(p, 'pdf', ' (odblokowany)')
-    c.run(['qpdf', f"--password={o['pw']}", '--decrypt', p, out])
+    pwf = c.tmp('pw')
+    Path(pwf).write_text(o['pw'], encoding='utf-8')
+    try:
+        c.run(['qpdf', f'--password-file={pwf}', '--decrypt', p, out])
+    except ToolError as e:
+        if 'password' in str(e).lower():
+            raise ToolError('Złe hasło') from None
+        raise
     return [out]
 
 
@@ -1159,7 +1184,13 @@ def _p_sign(p, o, c):
     c.run(['magick', _img_input(o['img'], c, True), '-trim', '+repage', '-resize', '600x300>', png])
     img = cairo.ImageSurface.create_from_png(png)
     n_total = _pages(p)
-    target = n_total if o['page'].strip().lower().startswith('ost') else int(o['page'])
+    page = str(o['page']).strip().lower()
+    if page.startswith('ost') or not page:
+        target = n_total
+    elif page.isdigit() and 1 <= int(page) <= n_total:
+        target = int(page)
+    else:
+        raise ToolError(f'Strona „{o["page"]}” nie istnieje – wpisz numer od 1 do {n_total} albo „ostatnia”')
 
     def draw(cr, n, t, w, h):
         if n != target:
@@ -1307,6 +1338,12 @@ def _jpg_pdf(paths, o, c):
                                                          ('txt', 'Tekst'), ('html', 'HTML'),
                                                          ('png', 'Obrazy stron (PNG)')])])
 def _d_convert(p, o, c):
+    cat = category(p)
+    ok = TARGETS.get(cat, []) + ['pdf', 'png']
+    if o['fmt'] not in ok:
+        kind = {'doc': 'Dokument tekstowy', 'sheet': 'Arkusz', 'slides': 'Prezentację'}.get(cat, 'Ten plik')
+        nice = ', '.join(dict.fromkeys(fmt_label(f) for f in ok if f != ext_of(p)))
+        raise ToolError(f'{kind} można zapisać jako: {nice}')
     return convert(p, o['fmt'], c)
 
 

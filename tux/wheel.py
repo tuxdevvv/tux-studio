@@ -99,6 +99,18 @@ def show_in_folder(paths):
         subprocess.Popen(['xdg-open', os.path.dirname(paths[0])])
 
 
+def open_terminal(path):
+    """Terminal w folderze – pierwszy, który jest zainstalowany."""
+    d = path if os.path.isdir(path) else os.path.dirname(path)
+    for cmd in (['ptyxis', '--new-window', '-d', d], ['kgx', f'--working-directory={d}'],
+                ['gnome-terminal', f'--working-directory={d}'], ['konsole', '--workdir', d],
+                ['xdg-terminal-exec', f'--dir={d}'], ['xterm']):
+        if shutil.which(cmd[0]):
+            subprocess.Popen(cmd, cwd=d)
+            return
+    raise core.ToolError('Nie znalazłem żadnego terminala')
+
+
 def studio_cmd():
     here = os.path.dirname(os.path.abspath(__file__))
     return [sys.executable, os.path.join(here, 'studio.py')]
@@ -186,13 +198,11 @@ class WheelWidget(Gtk.Widget):
                 Item('Przenieś', 'folder-open-symbolic', 'Przenieś do folderu…', lambda fs: self.app.pick_folder(fs, True)),
                 Item('Kopiuj do', 'folder-new-symbolic', 'Kopiuj do folderu…', lambda fs: self.app.pick_folder(fs, False)),
                 Item('Terminal', 'utilities-terminal-symbolic', 'Otwórz terminal tutaj',
-                     lambda fs: subprocess.Popen(['ptyxis', '--new-window', '-d',
-                                                  fs[0] if os.path.isdir(fs[0]) else os.path.dirname(fs[0])])),
+                     lambda fs: open_terminal(fs[0])),
                 Item('Pokaż', 'folder-symbolic', 'Pokaż w folderze', show_in_folder),
                 Item('Studio', 'applications-graphics-symbolic', 'Otwórz w Tux Studio',
                      lambda fs: subprocess.Popen(studio_cmd() + fs)),
-                Item('Kosz', 'user-trash-symbolic', 'Przenieś do kosza',
-                     lambda fs: [Gio.File.new_for_path(p).trash(None) for p in fs]),
+                Item('Kosz', 'user-trash-symbolic', 'Przenieś do kosza', self.app.trash),
             ]
         self.items = items
         self.hovered = -1
@@ -236,7 +246,7 @@ class WheelWidget(Gtk.Widget):
             return False
         self.fired, self.fire_t = i, 0.0
         item = self.items[i]
-        GLib.idle_add(lambda: (item.run(files), False)[1])
+        GLib.idle_add(lambda: (self.app.safe_run(item, files), False)[1])
         self._start_anim()
         GLib.timeout_add(170, lambda: (self.app.hide_wheel(), False)[1])
         return True
@@ -555,6 +565,28 @@ class WheelApp(Adw.Application):
         self.send_notification(jid + '-done', n)
         return False
 
+    def notify_error(self, title, err):
+        n = Gio.Notification.new('Nie udało się 😕')
+        n.set_body(f'{title}: {err}')
+        n.set_icon(Gio.ThemedIcon.new('io.github.tuxstudio.Studio'))
+        self.send_notification(None, n)
+
+    def safe_run(self, item, files):
+        try:
+            item.run(files)
+        except Exception as e:  # np. brak programu – pokaż, zamiast nic nie robić
+            self.notify_error(item.title, e)
+
+    def trash(self, files):
+        bad = []
+        for p in files:
+            try:
+                Gio.File.new_for_path(p).trash(None)
+            except GLib.Error as e:
+                bad.append(f'{os.path.basename(p)} ({e.message})')
+        if bad:
+            self.notify_error('Przenieś do kosza', ', '.join(bad))
+
     def pick_folder(self, files, move):
         dlg = Gtk.FileDialog(title='Przenieś do…' if move else 'Kopiuj do…', modal=True)
 
@@ -566,8 +598,15 @@ class WheelApp(Adw.Application):
             op = shutil.move if move else (lambda a, b: shutil.copytree(a, b) if os.path.isdir(a) else shutil.copy2(a, b))
 
             def work():
+                bad = []
                 for f in files:
-                    op(f, core.unique(os.path.join(folder, os.path.basename(f))))
+                    try:
+                        op(f, core.unique(os.path.join(folder, os.path.basename(f))))
+                    except OSError as e:
+                        bad.append(f'{os.path.basename(f)} ({e.strerror or e})')
+                if bad:
+                    GLib.idle_add(lambda: (self.notify_error('Przenieś' if move else 'Kopiuj', ', '.join(bad)),
+                                           False)[1])
             threading.Thread(target=work, daemon=True).start()
         dlg.select_folder(None, None, done)
 
