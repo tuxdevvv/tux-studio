@@ -1,7 +1,61 @@
 #!/bin/bash
-# Instalacja Tux Studio + Tux Wheel dla bieżącego użytkownika (bez sudo).
+# Instalacja Tux Studio + Tux Wheel dla bieżącego użytkownika.
+# Najpierw sama doinstalowuje brakujące programy (dnf + RPM Fusion; o hasło sudo pyta tylko, gdy czegoś brakuje),
+# potem instaluje aplikację w ~/.local.  Opcje:  --bez-zaleznosci  (pomija krok 1),  --bez-rembg  (bez usuwania tła).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
+SKIP_DEPS=0; SKIP_REMBG=0
+for a in "$@"; do case "$a" in
+  --bez-zaleznosci) SKIP_DEPS=1 ;; --bez-rembg) SKIP_REMBG=1 ;;
+  *) echo "Nieznana opcja: $a"; exit 1 ;; esac; done
+
+# ---------- 1. Zależności ----------
+install_deps() {
+  local missing=() c
+  # program -> pakiet Fedory
+  declare -A PKG=([magick]=ImageMagick [soffice]=libreoffice [gs]=ghostscript [pdftoppm]=poppler-utils
+    [pdfunite]=poppler-utils [7z]=7zip [qpdf]=qpdf [ocrmypdf]=ocrmypdf [pw-record]=pipewire-utils
+    [wl-copy]=wl-clipboard [gnome-extensions]=gnome-shell)
+  for c in "${!PKG[@]}"; do command -v "$c" >/dev/null || missing+=("${PKG[$c]}"); done
+  [ -f /usr/share/tesseract/tessdata/pol.traineddata ] || missing+=(tesseract-langpack-pol)
+  python3 -c "import gi; gi.require_version('Gtk','4.0'); gi.require_version('Adw','1'); from gi.repository import Gtk, Adw" \
+    2>/dev/null || missing+=(python3-gobject gtk4 libadwaita)
+
+  # ffmpeg musi mieć libx264 (H.264/MP4) — wersja ffmpeg-free z Fedory go nie ma, pełna jest w RPM Fusion
+  local need_ffmpeg=1 enc=""
+  command -v ffmpeg >/dev/null && enc="$(ffmpeg -hide_banner -encoders 2>/dev/null || true)"
+  [[ "$enc" == *libx264* ]] && need_ffmpeg=0
+
+  if [ ${#missing[@]} -eq 0 ] && [ $need_ffmpeg -eq 0 ]; then
+    echo "✓ Wszystkie potrzebne programy są już zainstalowane."
+  elif ! command -v dnf >/dev/null; then
+    echo "⚠ To nie Fedora (brak dnf). Zainstaluj ręcznie: ffmpeg (z libx264) ${missing[*]}"
+  else
+    echo "→ Doinstalowuję brakujące programy (może zapytać o hasło sudo)…"
+    if [ $need_ffmpeg -eq 1 ]; then
+      rpm -q rpmfusion-free-release >/dev/null 2>&1 || sudo dnf install -y \
+        "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm"
+      if rpm -q ffmpeg-free >/dev/null 2>&1; then
+        sudo dnf swap -y ffmpeg-free ffmpeg --allowerasing
+      else
+        sudo dnf install -y ffmpeg --allowerasing
+      fi
+    fi
+    # sort -u: kilka programów może pochodzić z tego samego pakietu
+    [ ${#missing[@]} -gt 0 ] && sudo dnf install -y $(printf '%s\n' "${missing[@]}" | sort -u)
+  fi
+
+  # usuwanie tła ze zdjęć (rembg) — przez pip dla użytkownika, duże (~kilkaset MB), więc błąd nie przerywa instalacji
+  if [ $SKIP_REMBG -eq 0 ] && ! command -v rembg >/dev/null; then
+    echo "→ Instaluję rembg (usuwanie tła ze zdjęć, to chwilę potrwa)…"
+    python3 -m pip --version >/dev/null 2>&1 || sudo dnf install -y python3-pip || true
+    python3 -m pip install --user --quiet "rembg[cpu,cli]" \
+      || echo "⚠ Nie udało się zainstalować rembg — reszta programu działa, brak tylko usuwania tła."
+  fi
+}
+[ $SKIP_DEPS -eq 1 ] || install_deps
+
+# ---------- 2. Aplikacja ----------
 UUID=tux-wheel@tuxstudio.github.io
 BIN=~/.local/bin; APPS=~/.local/share/applications
 mkdir -p "$BIN" "$APPS" ~/.config/autostart ~/.local/share/dbus-1/services \
