@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tux Studio: wszystkie narzędzia z tux.core w jednym oknie (jak iLovePDF + 123apps, ale lokalnie)."""
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -28,7 +29,8 @@ GROUPS = ('all', 'pdf', 'convert', 'video', 'audio', 'image', 'doc', 'archive')
 CAT_COLORS = {
     'pdf': ('#ff8a80', '#e5484d'), 'convert': ('#ffc069', '#f08c00'), 'video': ('#b197fc', '#7048e8'),
     'audio': ('#faa2c1', '#d6336c'), 'image': ('#63e6be', '#0ca678'), 'doc': ('#74c0fc', '#1c7ed6'),
-    'archive': ('#ffd43b', '#e67700'), 'files': ('#66d9e8', '#0c8599')}
+    'archive': ('#ffd43b', '#e67700'), 'files': ('#66d9e8', '#0c8599'),
+    'print': ('#e599f7', '#ae3ec9')}
 PALETTE = {'all': (BLUE_A, BLUE_B), **CAT_COLORS}
 CAT_GROUP = {'pdf': 'pdf', 'video': 'video', 'audio': 'audio', 'image': 'image', 'doc': 'doc', 'sheet': 'doc',
              'slides': 'doc', 'subs': 'video', 'archive': 'archive'}
@@ -391,6 +393,9 @@ class ToolPage(Adw.NavigationPage):
         ov = Gtk.Overlay(child=self.preview)
         ov.add_overlay(self.prev_spin)
         left.append(ov)
+        # podpis pod podglądem kartki (Druk): papier, orientacja, liczba stron/obrazów albo powód błędu
+        self.prev_caption = label('', 'dim-label', xalign=0.5, wrap=True, visible=False)
+        left.append(self.prev_caption)
 
         # strefa upuszczania
         self.drop = Gtk.Button()
@@ -547,6 +552,8 @@ class ToolPage(Adw.NavigationPage):
 
     def _render_preview(self):
         self.prev_timer = 0
+        if self.tool.preview == 'pdf':
+            return self._render_page_preview()
         imgs = [f for f in self.files if core.category(f) == 'image']
         if not imgs:
             self.preview.set_visible(False)
@@ -571,6 +578,64 @@ class ToolPage(Adw.NavigationPage):
                 GLib.idle_add(self._show_preview, gen, None)
         threading.Thread(target=work, daemon=True).start()
         return False
+
+    def _render_page_preview(self):
+        """Podgląd kartki: narzędzie robi PDF w niskiej rozdzielczości, pokazujemy strony jak na wydruku."""
+        if not self.files:
+            self.preview.set_visible(False)
+            self.prev_caption.set_visible(False)
+            return False
+        self.prev_gen += 1
+        gen, values, files = self.prev_gen, dict(self.values), list(self.files)
+        self.prev_spin.set_visible(True)
+
+        def work():
+            try:
+                outd = self.prev_ctx.tmp(f'g{gen}')
+                os.makedirs(outd, exist_ok=True)
+                pdf = self.tool.run(files, values | {'_dpi': 72}, core.Ctx(outd))[0]
+                subprocess.run(['pdftoppm', '-r', '45', '-png', pdf, os.path.join(outd, 'p')], check=True,
+                               capture_output=True)
+                pages = sorted(f for f in os.listdir(outd) if f.startswith('p') and f.endswith('.png'))
+                info = subprocess.run(['pdfinfo', pdf], capture_output=True, text=True).stdout
+                w, h = map(float, re.search(r'Page size:\s+([\d.]+) x ([\d.]+)', info).groups())
+                n = len(pages)
+                shown = [os.path.join(outd, p) for p in pages[:4]]
+                # kartka z cieniem, strony obok siebie (maks. 4)
+                png = os.path.join(outd, 'podglad.png')
+                subprocess.run(['magick', *shown, '-bordercolor', '#d0d0d6', '-border', '1',
+                                '(', '+clone', '-background', 'black', '-shadow', '35x6+0+4', ')', '+swap',
+                                '-background', 'none', '-layers', 'merge', '+repage',
+                                '-bordercolor', 'none', '-border', '10', '+append', png] if n == 1 else
+                               ['magick', *[a for p in shown for a in (p, '-bordercolor', '#d0d0d6', '-border', '1',
+                                                                    '-bordercolor', 'none', '-border', '10')],
+                                '-background', 'none', '+append', png], check=True, capture_output=True)
+                paper = {'a4': 'A4', 'a5': 'A5', 'letter': 'Letter'}[values['paper']]
+                cap = f'{paper} {"pionowo" if w < h else "poziomo"} · {n} {"strona" if n == 1 else "strony" if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else "stron"}'
+                lst = subprocess.run(['pdfimages', '-list', pdf], capture_output=True, text=True).stdout
+                k = sum(1 for line in lst.splitlines()[2:] if line.split()[2:3] == ['image'])
+                cap += f' · {k} ' + ('zdjęcie' if k == 1 else 'zdjęcia' if 2 <= k % 10 <= 4 and not 12 <= k % 100 <= 14
+                                     else 'zdjęć')
+                if n > 4:
+                    cap += ' (pokazuję 4 pierwsze strony)'
+                cap += '  ·  podgląd – wydruk będzie w 300 dpi'
+                GLib.idle_add(self._show_page_preview, gen, png, cap)
+            except Exception as e:
+                msg = str(e) if isinstance(e, core.ToolError) else f'Nie udało się zrobić podglądu: {e}'
+                GLib.idle_add(self._show_page_preview, gen, None, '⚠ ' + msg)
+        threading.Thread(target=work, daemon=True).start()
+        return False
+
+    def _show_page_preview(self, gen, png, caption):
+        if gen != self.prev_gen:
+            return False
+        self.prev_caption.set_label(caption)
+        self.prev_caption.set_visible(True)
+        if not png:
+            self.prev_spin.set_visible(False)
+            self.preview.set_visible(False)
+            return False
+        return self._show_preview(gen, png)
 
     def _show_preview(self, gen, path):
         if gen != self.prev_gen:

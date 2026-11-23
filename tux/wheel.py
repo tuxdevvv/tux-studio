@@ -35,6 +35,7 @@ DEBUG = bool(os.environ.get('TUX_DEBUG'))
 SIZE = 520
 R_OUT, R_IN, R_CENTER = 196, 78, 70
 MAX_ITEMS = 8
+CANCEL = -2  # środek koła = Anuluj
 MODES = {'convert': ('Konwertuj', '⇧'), 'tools': ('Narzędzia', 'Ctrl'), 'actions': ('Akcje', 'Alt')}
 ACCENT = (0.12, 0.44, 0.88)  # niebieski z ikony aplikacji (#1f6fe0)
 # wszystkie tryby w jednej, niebieskiej rodzinie kolorów (jaśniejszy -> ciemniejszy)
@@ -129,6 +130,7 @@ class WheelWidget(Gtk.Widget):
         self.open_t = 0.0        # 0..1 animacja otwarcia
         self.opening = True
         self.items_age = 0.0     # czas od pojawienia się wycinków
+        self.cancel_hover = 0.0  # 0..1 podświetlenie środka (Anuluj)
         self.fired = -1
         self.fire_t = 0.0
         self.last_us = 0
@@ -157,6 +159,7 @@ class WheelWidget(Gtk.Widget):
         self.opening = True
         self.fired = -1
         self.fire_t = 0.0
+        self.cancel_hover = 0.0
         self._start_anim()
 
     def set_mode(self, mode):
@@ -202,7 +205,7 @@ class WheelWidget(Gtk.Widget):
                 Item('Pokaż', 'folder-symbolic', 'Pokaż w folderze', show_in_folder),
                 Item('Studio', 'applications-graphics-symbolic', 'Otwórz w Tux Studio',
                      lambda fs: subprocess.Popen(studio_cmd() + fs)),
-                Item('Kosz', 'user-trash-symbolic', 'Przenieś do kosza', self.app.trash),
+                Item('Kosz', 'user-trash-symbolic', 'Przenieś do kosza', lambda fs: self.app.trash(fs)),
             ]
         self.items = items
         self.hovered = -1
@@ -216,6 +219,8 @@ class WheelWidget(Gtk.Widget):
     def hit(self, x, y):
         dx, dy = x - SIZE / 2, y - SIZE / 2
         d = math.hypot(dx, dy)
+        if d <= R_CENTER + 2:
+            return CANCEL
         n = len(self.items)
         if not n or d < R_IN - 4 or d > R_OUT + 24:
             return -1
@@ -234,13 +239,16 @@ class WheelWidget(Gtk.Widget):
             return 0
         i = self.hit(x, y)
         self._set_hover(i)
-        return Gdk.DragAction.COPY if i >= 0 else 0
+        return Gdk.DragAction.COPY if i >= 0 or i == CANCEL else 0
 
     def _on_drop(self, target, value, x, y):
         if DEBUG:
             print('drop', int(x), int(y), value, flush=True)
         i = self.hit(x, y) if self.opening else -1
         files = [f.get_path() for f in value.get_files() if f.get_path()] if value else self.files
+        if i == CANCEL:  # Anuluj: zamknij koło, nic nie rób (odrzucone upuszczenie – plik zostaje na miejscu)
+            self.app.hide_wheel()
+            return False
         if i < 0 or not files:
             self.app.hide_wheel()
             return False
@@ -279,6 +287,12 @@ class WheelWidget(Gtk.Widget):
             self.fire_t = min(1.0, self.fire_t + dt / 0.16)
             busy = True
         k = 1 - math.exp(-dt * 20)
+        ct = 1.0 if self.hovered == CANCEL else 0.0
+        if abs(self.cancel_hover - ct) > 0.002:
+            self.cancel_hover += (ct - self.cancel_hover) * k
+            busy = True
+        else:
+            self.cancel_hover = ct
         for i, it in enumerate(self.items):
             tgt = 1.0 if i == self.hovered or i == self.fired else 0.0
             if abs(it.hover - tgt) > 0.002:
@@ -418,10 +432,20 @@ def draw_wheel(s, w, dark):
 
     # środek
     cpath = circle_path(cx, cy, R_CENTER)
-    s.append_fill(cpath, Gsk.FillRule.WINDING, rgba(*pal['center']))
-    s.append_stroke(cpath, Gsk.Stroke.new(2), rgba(*MODE_GRAD[w.mode][1], 0.55))
+    ch = w.cancel_hover
+    red = (0.90, 0.22, 0.27)
+    s.append_fill(cpath, Gsk.FillRule.WINDING, rgba(*mix(pal['center'][:3], red, ch), 1))
+    s.append_stroke(cpath, Gsk.Stroke.new(2), rgba(*mix(MODE_GRAD[w.mode][1], red, ch), 0.55 + 0.45 * ch))
     title, _ = MODES[w.mode]
     hov = w.items[w.hovered] if 0 <= w.hovered < n else None
+    if ch > 0.5:  # najechano plikiem na środek: Anuluj
+        text(s, w, '✕  Anuluj', 'Inter, Cantarell, sans Bold 15', rgba(1, 1, 1, 0.98), cx, cy - 12)
+        text(s, w, 'nic nie zrobię', 'Inter, Cantarell, sans 9.5', rgba(1, 1, 1, 0.85), cx, cy + 12,
+             max_w=R_CENTER * 1.6)
+        s.restore()
+        s.pop()
+        return
+    text(s, w, '✕ anuluj', 'Inter, Cantarell, sans 8', rgba(*mix(pal['sub'][:3], red, 0.6), 0.9), cx, cy - 47)
     text(s, w, title, 'Inter, Cantarell, sans Bold 13', rgba(*pal['fg'], 0.95), cx, cy - 27)
     if hov:
         sub = hov.title

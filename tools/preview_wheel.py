@@ -11,6 +11,7 @@ w._build_items()
 w.open_t, w.items_age = 1.0, 5
 for i, it in enumerate(w.items): it.hover = 1.0 if i == hov else 0.0
 w.hovered = hov
+w.cancel_hover = 1.0 if hov == W.CANCEL else 0.0  # hover = -2: środek (Anuluj)
 s = Gtk.Snapshot()
 W.draw_wheel(s, w, dark)
 node = s.to_node()

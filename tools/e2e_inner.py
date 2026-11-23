@@ -1,5 +1,5 @@
 """Uruchamiane wewnątrz dbus-run-session: headless GNOME + rozszerzenie + koło + symulowane przeciąganie.
-Użycie: e2e_inner.py <katalog-z-foto.jpg> [ffe1|ffe3|ffe9] [hold|cancel]"""
+Użycie: e2e_inner.py <katalog-z-foto.jpg> [ffe1|ffe3|ffe9] [hold|cancel|center]"""
 import os, subprocess, sys, time
 from gi.repository import Gio, GLib
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -45,7 +45,10 @@ MODE = sys.argv[3] if len(sys.argv) > 3 else 'hold'
 key(True)
 print('key down')
 time.sleep(0.6)
-for _ in range(14): mv(0, -10); time.sleep(0.03)   # w górę, na wycinek nr 0
+if MODE != 'center':  # center = zostań na środku koła (Anuluj) i tam upuść
+    for _ in range(14): mv(0, -10); time.sleep(0.03)   # w górę, na wycinek nr 0
+else:  # lekki ruch nad środkiem (protokół przeciągania wysyła pozycję dopiero przy ruchu)
+    for d in (6, -6, 4, -4): mv(d, 0); time.sleep(0.05)
 time.sleep(0.4)
 if MODE == 'cancel':
     key(False); print('key up (anuluj)'); time.sleep(0.6)
@@ -56,5 +59,5 @@ if MODE != 'cancel':
 time.sleep(4)
 outs = sorted(f for f in os.listdir(D) if f.startswith('foto') and f != 'foto.jpg')
 print('WYNIK:', outs)
-print('OK' if (bool(outs) == (MODE != 'cancel')) else 'BŁĄD', MODE)
+print('OK' if (bool(outs) == (MODE not in ('cancel', 'center'))) else 'BŁĄD', MODE)
 for p in (src, wl, shell): p.terminate()

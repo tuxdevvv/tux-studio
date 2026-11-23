@@ -2,7 +2,7 @@
 
 Konwerter i narzędzia do plików dla Linuksa (GNOME): 77 narzędzi do PDF, wideo, audio i zdjęć, wszystko lokalnie.
 Koło Tux działa tak: przeciągasz plik, przytrzymujesz **Shift** (konwersja), **Ctrl** (narzędzia) albo **Alt** (akcje)
-i upuszczasz go na wybraną opcję. Puszczenie klawisza przed upuszczeniem pliku zamyka koło (anuluj).
+i upuszczasz go na wybraną opcję. Anulowanie: upuść plik na środek koła („✕ Anuluj”) albo puść klawisz przed upuszczeniem.
 
 ## Instalacja (Fedora)
 ```bash

@@ -1600,7 +1600,7 @@ def _shelf(items, pw, ph, margin, gap):
 
 
 @tool('i-print', 'Wydruk w wymiarze', 'Zdjęcie (także z PDF) w dokładnych centymetrach na kartce A4.',
-      'document-print-symbolic', 'image', ['image', 'pdf'], multi=True,
+      'document-print-symbolic', 'print', ['image', 'pdf'], multi=True, preview='pdf',
       note='Drukuj w skali 100% („Rzeczywisty rozmiar”), bez dopasowania do strony.',
       opts=[Opt('w', 'Szerokość (cm)', 'number', 10, lo=0, hi=60, step=0.1, digits=1),
             Opt('h', 'Wysokość (cm, 0 = proporcjonalnie)', 'number', 0, lo=0, hi=60, step=0.1, digits=1),
@@ -1612,7 +1612,9 @@ def _shelf(items, pw, ph, margin, gap):
                          ('pack', 'Wszystkie obok siebie'),
                          ('fill', 'Cała strona kopii')]),
             Opt('paper', 'Papier', default='a4', choices=[('a4', 'A4'), ('a5', 'A5'), ('letter', 'Letter')]),
-            Opt('marks', 'Linie do cięcia', 'bool', True)])
+            Opt('marks', 'Linie do cięcia', default='frame',
+                choices=[('frame', 'Przerywana ramka'), ('crop', 'Znaczniki drukarskie'),
+                         ('none', 'Bez linii')])])
 def _i_print(paths, o, c):
     import cairo
     w_cm, h_cm = round(float(o['w']), 2), round(float(o['h']), 2)
@@ -1621,7 +1623,7 @@ def _i_print(paths, o, c):
     srcs = [img for p in paths for img in _images_from(p, c)]
     if not srcs:
         raise ToolError('Nie znalazłem żadnego obrazu')
-    imgs = [_prepare_image(s, c, w_cm, h_cm, o['fit']) for s in srcs]
+    imgs = [_prepare_image(s, c, w_cm, h_cm, o['fit'], dpi=int(o.get('_dpi', 300))) for s in srcs]
     margin, gap = 1.0 * CM, 0.3 * CM
     pw0, ph0 = PAPER[o['paper']]
     for _png, _jpg, w, h in imgs:
@@ -1682,11 +1684,33 @@ def _i_print(paths, o, c):
             cr.set_source_surface(img, 0, 0)
             cr.paint()
             cr.restore()
-            if o['marks']:
-                cr.set_source_rgba(0.55, 0.55, 0.55, 1)
-                cr.set_line_width(0.3)
+            if o['marks'] == 'frame':  # przerywana linia dokładnie po krawędzi obrazu
+                thick = int(o.get('_dpi', 300)) < 150  # w małym podglądzie grubiej, żeby było widać
+                cr.set_source_rgba(0.35, 0.35, 0.35, 1)
+                cr.set_line_width(1.6 if thick else 0.5)
+                cr.set_dash([6, 4] if thick else [3, 2])
                 cr.rectangle(x, y, w, h)
                 cr.stroke()
+                cr.set_dash([])
+        if o['marks'] == 'crop':  # znaczniki drukarskie: przedłużenia krawędzi na marginesach kartki
+            xs = sorted({round(v, 2) for x, y, i in pg for v in (x, x + imgs[i][2])})
+            ys = sorted({round(v, 2) for x, y, i in pg for v in (y, y + imgs[i][3])})
+            top, bottom = min(ys), max(ys)
+            left, right = min(xs), max(xs)
+            cr.set_source_rgba(0, 0, 0, 1)
+            cr.set_line_width(0.4)
+            off, ln = 0.15 * CM, 0.6 * CM
+            for vx in xs:
+                cr.move_to(vx, top - off)
+                cr.line_to(vx, max(2, top - off - ln))
+                cr.move_to(vx, bottom + off)
+                cr.line_to(vx, min(ph - 2, bottom + off + ln))
+            for vy in ys:
+                cr.move_to(left - off, vy)
+                cr.line_to(max(2, left - off - ln), vy)
+                cr.move_to(right + off, vy)
+                cr.line_to(min(pw - 2, right + off + ln), vy)
+            cr.stroke()
         cr.show_page()
     surf.finish()
     return [out]
@@ -1698,6 +1722,7 @@ TOOL_GROUPS = [
     ('video', 'Wideo', 'video-x-generic-symbolic'),
     ('audio', 'Audio', 'audio-x-generic-symbolic'),
     ('image', 'Obrazy', 'image-x-generic-symbolic'),
+    ('print', 'Druk', 'printer-symbolic'),
     ('doc', 'Dokumenty', 'x-office-spreadsheet-symbolic'),
     ('archive', 'Archiwa', 'package-x-generic-symbolic'),
     ('files', 'Pliki', 'folder-symbolic'),
