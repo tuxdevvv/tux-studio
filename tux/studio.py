@@ -20,129 +20,145 @@ from tux.wheel import show_in_folder  # noqa: E402
 
 APP_ID = 'io.github.tuxstudio.Studio'
 
-# kolory kategorii: (jaśniejszy, ciemniejszy) – gradienty w całej aplikacji
-PALETTE = {
-    'all': ('#ffb347', '#ff6a3d'), 'pdf': ('#ff7a7a', '#e5384f'), 'convert': ('#ffbe55', '#ff7a1a'),
-    'video': ('#b294ff', '#6d4aff'), 'audio': ('#ff8cc6', '#e0368a'), 'image': ('#45e0a0', '#0ea371'),
-    'doc': ('#68b8ff', '#2f6bff'), 'archive': ('#ffd36b', '#e0920a'),
-}
+# jeden kolor wiodący: niebieski z tła ikony aplikacji (jaśniejszy, ciemniejszy)
+BLUE_A, BLUE_B = '#5cc8ff', '#1f6fe0'
+GROUPS = ('all', 'pdf', 'convert', 'video', 'audio', 'image', 'doc', 'archive')
+PALETTE = {g: (BLUE_A, BLUE_B) for g in GROUPS}
 CAT_GROUP = {'pdf': 'pdf', 'video': 'video', 'audio': 'audio', 'image': 'image', 'doc': 'doc', 'sheet': 'doc',
              'slides': 'doc', 'subs': 'video', 'archive': 'archive'}
 FEATURED = ['p-compress', 'p-merge', 'v-convert', 'i-compress', 'to-word', 'i-edit']
 
+EASE = 'cubic-bezier(.22,1,.36,1)'  # płynne „ease-out-quint” dla wszystkich przejść
+
 CSS = """
-@keyframes rise { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
-@keyframes pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
-@keyframes pulse { 0% { box-shadow: 0 0 0 0 alpha(#e5384f, .55); } 70% { box-shadow: 0 0 0 20px alpha(#e5384f, 0); }
+:root { --accent-bg-color: @B; --accent-color: @B; --accent-fg-color: white; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes pop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 alpha(#e5384f, .45); } 70% { box-shadow: 0 0 0 22px alpha(#e5384f, 0); }
   100% { box-shadow: 0 0 0 0 alpha(#e5384f, 0); } }
 
-.hero { border-radius: 30px; padding: 34px 38px; color: white;
-  background: radial-gradient(circle at 85% 20%, alpha(white, .28), transparent 45%),
-              linear-gradient(120deg, #ff9a3d 0%, #ff5f8f 55%, #8b5cff 100%);
-  box-shadow: 0 22px 50px -24px alpha(#ff5f8f, .8); transition: all 250ms ease; }
-.hero.drag { box-shadow: 0 0 0 4px alpha(white, .8), 0 22px 50px -18px alpha(#ff5f8f, 1); }
-.hero .hero-title { font-size: 2.35em; font-weight: 800; letter-spacing: -0.03em; }
-.hero .hero-sub { font-size: 1.08em; opacity: .9; }
-.hero .penguin { -gtk-icon-shadow: 0 14px 28px alpha(black, .25); animation: pop 500ms cubic-bezier(.2,1.4,.4,1); }
-button.hero-btn { background: white; color: #e5541f; font-weight: 800; border-radius: 999px; padding: 10px 22px;
-  box-shadow: 0 8px 20px -8px alpha(black, .35); transition: all 160ms ease; }
-button.hero-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 26px -8px alpha(black, .4); }
-button.hero-ghost, menubutton.hero-ghost > button { background: alpha(white, .18); color: white; font-weight: 700;
-  border-radius: 999px; padding: 10px 20px; }
-button.hero-ghost:hover, menubutton.hero-ghost > button:hover { background: alpha(white, .28); }
-.file-chip { background: alpha(white, .22); border-radius: 999px; padding: 6px 14px; font-weight: 700; }
-.kbd { border-radius: 8px; padding: 3px 10px; font-weight: 800; background: alpha(#ff8a1f, .16); color: #ff7a1a;
-  box-shadow: inset 0 -2px alpha(#ff7a1a, .25); }
+/* ---------- baner powitalny ---------- */
+.hero { border-radius: 32px; padding: 38px 42px; color: white;
+  background: radial-gradient(circle at 88% 10%, alpha(white, .30), transparent 42%),
+              radial-gradient(circle at 0% 100%, alpha(#0b3fa8, .35), transparent 55%),
+              linear-gradient(135deg, @A 0%, @B 100%);
+  box-shadow: 0 30px 60px -34px alpha(@B, .9); transition: all 400ms @E; }
+.hero.drag { box-shadow: 0 0 0 4px alpha(white, .9), 0 0 0 9px alpha(@B, .35), 0 30px 60px -30px alpha(@B, 1); }
+.hero .hero-title { font-size: 2.35em; font-weight: 800; letter-spacing: -0.035em; }
+.hero .hero-sub { font-size: 1.06em; opacity: .9; }
+.hero .penguin { -gtk-icon-shadow: 0 18px 30px alpha(#0b3fa8, .35); animation: pop 700ms @E; }
+button.hero-btn { background: white; color: @B; font-weight: 800; border-radius: 999px; padding: 11px 24px;
+  box-shadow: 0 10px 24px -12px alpha(#0b3fa8, .6); transition: all 300ms @E; }
+button.hero-btn:hover { transform: translateY(-2px); box-shadow: 0 16px 30px -12px alpha(#0b3fa8, .7); }
+button.hero-btn:active { transform: scale(.97); }
+button.hero-ghost, menubutton.hero-ghost > button { background: alpha(white, .16); color: white; font-weight: 700;
+  border-radius: 999px; padding: 11px 22px; box-shadow: inset 0 0 0 1px alpha(white, .22); transition: all 300ms @E; }
+button.hero-ghost:hover, menubutton.hero-ghost > button:hover { background: alpha(white, .26); }
+.file-chip { background: alpha(white, .2); border-radius: 999px; padding: 6px 14px; font-weight: 700;
+  box-shadow: inset 0 0 0 1px alpha(white, .2); }
+.kbd { border-radius: 8px; padding: 3px 10px; font-weight: 800; background: alpha(@B, .12); color: @B;
+  box-shadow: inset 0 -2px alpha(@B, .22); }
 
-button.chip { border-radius: 999px; padding: 7px 16px; font-weight: 700; background: alpha(currentColor, .06);
-  transition: all 180ms ease; }
-button.chip:hover { background: alpha(currentColor, .11); }
-button.chip:checked { color: white; }
+/* ---------- filtry kategorii ---------- */
+button.chip { border-radius: 999px; padding: 8px 17px; font-weight: 700; background: var(--card-bg-color);
+  box-shadow: 0 0 0 1px alpha(currentColor, .07), 0 2px 6px -3px alpha(black, .12); transition: all 300ms @E; }
+button.chip image { color: @B; }
+button.chip:hover { background: alpha(@B, .07); box-shadow: 0 0 0 1px alpha(@B, .25), 0 6px 14px -8px alpha(@B, .5); }
+button.chip:checked { color: white; background: linear-gradient(135deg, @A, @B);
+  box-shadow: 0 10px 22px -10px alpha(@B, .9); }
+button.chip:checked image { color: white; }
 
-.section-title { font-size: 1.3em; font-weight: 800; letter-spacing: -0.01em; }
-.count { font-weight: 700; font-size: .85em; border-radius: 999px; padding: 1px 9px; }
+.section-title { font-size: 1.28em; font-weight: 800; letter-spacing: -0.015em; }
+.count { font-weight: 700; font-size: .82em; border-radius: 999px; padding: 1px 9px; color: @B;
+  background: alpha(@B, .12); }
+.section-dot { background: alpha(@B, .12); color: @B; border-radius: 10px; }
 
-button.tool-card { border-radius: 20px; padding: 14px 16px; animation: rise 320ms cubic-bezier(.2,.8,.2,1) both;
-  transition: transform 180ms cubic-bezier(.2,.8,.2,1), box-shadow 200ms ease, background-color 200ms ease; }
-button.tool-card:hover { transform: translateY(-3px); }
-button.tool-card:active { transform: scale(.98); }
-.tool-card.disabled { filter: grayscale(.85) opacity(.55); }
+/* ---------- karty narzędzi ---------- */
+button.tool-card { border-radius: 22px; padding: 15px 17px; background: var(--card-bg-color);
+  box-shadow: 0 0 0 1px alpha(currentColor, .06), 0 3px 10px -6px alpha(black, .14);
+  animation: rise 520ms @E both; transition: transform 350ms @E, box-shadow 350ms @E, background-color 350ms @E; }
+button.tool-card:hover { transform: translateY(-3px); background: mix(var(--card-bg-color), @B, .035);
+  box-shadow: 0 0 0 1px alpha(@B, .35), 0 18px 34px -18px alpha(@B, .55); }
+button.tool-card:active { transform: scale(.985); transition-duration: 120ms; }
+.tool-card.disabled { filter: grayscale(1) opacity(.5); }
 .tool-card .title, .feature .title { font-weight: 800; font-size: 1.03em; }
-.tool-card .desc { opacity: .68; font-size: .9em; font-weight: 400; }
-.bubble { border-radius: 14px; color: white; -gtk-icon-shadow: 0 1px 2px alpha(black, .2); }
-.bubble.big { border-radius: 22px; }
+.tool-card .desc { opacity: .62; font-size: .9em; font-weight: 400; }
+.bubble { border-radius: 15px; color: white; background: linear-gradient(135deg, @A, @B);
+  box-shadow: 0 8px 16px -8px alpha(@B, .8); -gtk-icon-shadow: 0 1px 2px alpha(black, .15); }
+.bubble.big { border-radius: 24px; box-shadow: 0 14px 26px -12px alpha(@B, .8); }
 
-button.feature { border-radius: 24px; padding: 20px; color: white; min-height: 120px;
-  animation: rise 380ms cubic-bezier(.2,.8,.2,1) both; transition: all 200ms cubic-bezier(.2,.8,.2,1); }
-button.feature:hover { transform: translateY(-4px) scale(1.01); }
-.feature .desc { opacity: .88; font-weight: 500; }
-.feature .ficon { background: alpha(white, .22); border-radius: 16px; }
+/* ---------- popularne ---------- */
+button.feature { border-radius: 26px; padding: 22px; min-height: 120px;
+  background: linear-gradient(145deg, alpha(@A, .16), alpha(@B, .05) 70%), var(--card-bg-color);
+  box-shadow: 0 0 0 1px alpha(@B, .12), 0 6px 18px -14px alpha(@B, .45);
+  animation: rise 600ms @E both; transition: all 380ms @E; }
+button.feature:hover { transform: translateY(-4px);
+  box-shadow: 0 0 0 1px alpha(@B, .4), 0 24px 44px -22px alpha(@B, .75); }
+button.feature:active { transform: scale(.985); transition-duration: 120ms; }
+.feature .desc { opacity: .66; font-weight: 500; }
+.feature .ficon { color: white; background: linear-gradient(135deg, @A, @B); border-radius: 16px;
+  box-shadow: 0 10px 20px -10px alpha(@B, .9); }
 
-.banner { border-radius: 28px; padding: 26px 28px; }
-.banner .t { font-size: 2em; font-weight: 800; letter-spacing: -0.03em; }
-.local-chip { border-radius: 999px; padding: 3px 12px; font-weight: 700; font-size: .85em;
-  background: alpha(#0ea371, .14); color: #0ea371; }
-.panel { border-radius: 24px; padding: 6px; background: alpha(currentColor, .035);
-  border: 1px solid alpha(currentColor, .07); }
-.panel-title { font-weight: 800; font-size: 1.05em; margin: 10px 12px 4px 12px; }
+/* ---------- strona narzędzia ---------- */
+.banner { border-radius: 30px; padding: 26px 28px;
+  background: linear-gradient(120deg, alpha(@A, .20), alpha(@B, .04) 75%);
+  box-shadow: 0 0 0 1px alpha(@B, .14); }
+.banner .t { font-size: 2em; font-weight: 800; letter-spacing: -0.035em; }
+.local-chip { border-radius: 999px; padding: 4px 12px; font-weight: 700; font-size: .85em;
+  background: alpha(@B, .12); color: @B; }
+.panel { border-radius: 26px; padding: 8px; background: var(--card-bg-color);
+  box-shadow: 0 0 0 1px alpha(currentColor, .06), 0 8px 24px -16px alpha(black, .2); }
+.panel .boxed-list { box-shadow: 0 0 0 1px alpha(currentColor, .06); border-radius: 18px; }
+.panel-title { font-weight: 800; font-size: 1.02em; margin: 10px 12px 4px 12px; }
 
-button.dropzone { border: 2px dashed alpha(currentColor, .2); border-radius: 24px; padding: 34px 20px;
-  background: alpha(currentColor, .02); transition: all 220ms ease; }
-button.dropzone.compact { padding: 12px; border-style: dashed; }
-.drop-icon { border-radius: 999px; background: alpha(currentColor, .06); }
+button.dropzone { border: 2px dashed alpha(@B, .28); border-radius: 26px; padding: 36px 20px;
+  background: alpha(@B, .03); transition: all 380ms @E; }
+button.dropzone:hover, button.dropzone.drag { border-color: @B; background: alpha(@B, .08);
+  box-shadow: 0 16px 34px -22px alpha(@B, .8); }
+button.dropzone.drag { transform: scale(1.01); }
+button.dropzone.compact { padding: 12px; }
+.drop-icon { border-radius: 999px; color: @B; background: alpha(@B, .12); transition: all 380ms @E; }
+button.dropzone:hover .drop-icon { transform: translateY(-3px); }
 
-.badge { border-radius: 10px; font-weight: 800; font-size: .75em; min-width: 42px; min-height: 30px; }
+.badge { border-radius: 10px; font-weight: 800; font-size: .75em; min-width: 42px; min-height: 30px;
+  background: alpha(@B, .14); color: @B; }
 
-button.go { color: white; font-weight: 800; min-height: 54px; border-radius: 18px; font-size: 1.1em;
-  transition: all 180ms ease; }
-button.go:hover { transform: translateY(-2px); filter: brightness(1.05); }
-button.go:disabled { opacity: .4; box-shadow: none; }
+button.go { color: white; font-weight: 800; min-height: 56px; border-radius: 20px; font-size: 1.1em;
+  background: linear-gradient(135deg, @A, @B); box-shadow: 0 16px 30px -16px alpha(@B, .95);
+  transition: all 320ms @E; }
+button.go:hover { transform: translateY(-2px); box-shadow: 0 22px 36px -16px alpha(@B, 1); }
+button.go:active { transform: scale(.98); transition-duration: 120ms; }
+button.go:disabled { opacity: .38; box-shadow: none; }
 
-.progress-card, .result-card { border-radius: 22px; padding: 20px; background: alpha(currentColor, .04);
-  border: 1px solid alpha(currentColor, .07); }
-progressbar > trough { min-height: 10px; border-radius: 99px; }
-progressbar > trough > progress { min-height: 10px; border-radius: 99px; }
-.ok-circle { border-radius: 999px; color: white; background: linear-gradient(135deg, #45e0a0, #0ea371);
-  box-shadow: 0 10px 24px -10px #0ea371; animation: pop 450ms cubic-bezier(.2,1.5,.4,1); }
-.result-title { font-size: 1.5em; font-weight: 800; }
-.preview { border-radius: 20px; background: alpha(currentColor, .05); }
+.progress-card, .result-card { border-radius: 24px; padding: 20px; background: var(--card-bg-color);
+  box-shadow: 0 0 0 1px alpha(currentColor, .06), 0 10px 28px -18px alpha(black, .25); }
+progressbar > trough { min-height: 10px; border-radius: 99px; background: alpha(@B, .12); }
+progressbar > trough > progress { min-height: 10px; border-radius: 99px;
+  background: linear-gradient(90deg, @A, @B); }
+.ok-circle { border-radius: 999px; color: white; background: linear-gradient(135deg, @A, @B);
+  box-shadow: 0 12px 24px -10px @B; animation: pop 600ms @E; }
+.result-title { font-size: 1.5em; font-weight: 800; letter-spacing: -0.02em; }
+.preview { border-radius: 22px; background: alpha(currentColor, .04); }
 
+/* ---------- dyktafon ---------- */
 .rec-time { font-size: 3.6em; font-weight: 800; font-feature-settings: "tnum"; letter-spacing: -0.02em; }
 button.rec-btn { -gtk-icon-size: 36px; min-width: 96px; min-height: 96px; border-radius: 999px; padding: 0;
-  color: white; background: linear-gradient(135deg, #ff7a7a, #e5384f); box-shadow: 0 14px 30px -12px #e5384f;
-  transition: all 200ms ease; }
-button.rec-btn.recording { background: #23242e; animation: pulse 1.4s ease-in-out infinite; }
-.pill-chip { border-radius: 999px; padding: 6px 14px; background: alpha(#ff8a1f, .15); color: #e86c00;
-  font-weight: 700; }
-"""
+  color: white; background: linear-gradient(135deg, @A, @B); box-shadow: 0 16px 32px -14px @B;
+  transition: all 350ms @E; }
+button.rec-btn:hover { transform: scale(1.04); }
+button.rec-btn.recording { background: linear-gradient(135deg, #ff7a7a, #e5384f); animation: pulse 1.4s ease-in-out infinite; }
+.pill-chip { border-radius: 999px; padding: 6px 14px; background: alpha(@B, .12); color: @B; font-weight: 700; }
+button.start-btn { color: white; font-weight: 800; border-radius: 999px; padding: 12px 26px;
+  background: linear-gradient(135deg, @A, @B); box-shadow: 0 14px 28px -14px @B; }
+
+/* ---------- drobiazgi: płynne przewijanie i pole wyszukiwania ---------- */
+searchbar entry, headerbar entry { border-radius: 999px; transition: all 300ms @E; }
+headerbar entry:focus-within { box-shadow: 0 0 0 3px alpha(@B, .25); }
+""".replace('@A', BLUE_A).replace('@B', BLUE_B).replace('@E', EASE)
 
 
 def palette_css():
-    css = []
-    for g, (a, b) in PALETTE.items():
-        css.append(f"""
-.bubble.g-{g}, button.feature.g-{g}, button.chip.g-{g}:checked, button.go.g-{g}, .count.g-{g}
-  {{ background: linear-gradient(135deg, {a}, {b}); }}
-.count.g-{g} {{ color: white; }}
-button.feature.g-{g} {{ box-shadow: 0 16px 34px -18px {b}; }}
-button.feature.g-{g}:hover {{ box-shadow: 0 22px 40px -16px {b}; }}
-button.chip.g-{g}:checked {{ box-shadow: 0 8px 18px -8px {b}; }}
-button.chip.g-{g} image {{ color: {b}; }}
-button.chip.g-{g}:checked image {{ color: white; }}
-button.tool-card.g-{g} {{ background-color: alpha({b}, .065); border: 1px solid alpha({b}, .14); }}
-button.tool-card.g-{g}:hover {{ background-color: alpha({b}, .11);
-  box-shadow: 0 14px 30px -12px alpha({b}, .55), 0 0 0 1px alpha({b}, .5); }}
-.banner.g-{g} {{ background: linear-gradient(120deg, alpha({a}, .26), alpha({b}, .07) 70%);
-  border: 1px solid alpha({b}, .20); }}
-.page.g-{g} {{ --accent-bg-color: {b}; --accent-color: {b}; }}
-button.go.g-{g} {{ box-shadow: 0 14px 28px -14px {b}; }}
-button.dropzone.g-{g}:hover, button.dropzone.g-{g}.drag {{ border-color: {b}; background: alpha({b}, .08); }}
-.drop-icon.g-{g} {{ color: {b}; background: alpha({b}, .12); }}
-.badge.g-{g} {{ background: alpha({b}, .2); color: {b}; }}
-progressbar.g-{g} > trough > progress {{ background: linear-gradient(90deg, {a}, {b}); }}
-.section-dot.g-{g} {{ background: linear-gradient(135deg, {a}, {b}); border-radius: 9px; color: white; }}
-""")
-    return CSS + ''.join(css)
+    return CSS
 
 
 def fold(s):
@@ -1054,7 +1070,7 @@ class StudioApp(Adw.Application):
         w.present()
 
     def _about(self, *_):
-        Adw.AboutDialog(application_name='Tux Studio', application_icon=APP_ID, version='1.0',
+        Adw.AboutDialog(application_name='Tux Studio', application_icon=APP_ID, version='1.1',
                         comments='Konwerter i narzędzia do plików, które działają lokalnie na Twoim Linuksie.\n'
                                  'Koło Tux: przeciągnij plik i stuknij Shift, Ctrl lub Alt.',
                         license_type=Gtk.License.GPL_3_0,

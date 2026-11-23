@@ -34,9 +34,11 @@ SIZE = 520
 R_OUT, R_IN, R_CENTER = 196, 78, 70
 MAX_ITEMS = 8
 MODES = {'convert': ('Konwertuj', '⇧'), 'tools': ('Narzędzia', 'Ctrl'), 'actions': ('Akcje', 'Alt')}
-ACCENT = (1.0, 0.54, 0.12)  # mandarynka
-MODE_GRAD = {'convert': ((1.0, 0.72, 0.30), (1.0, 0.40, 0.22)), 'tools': ((0.72, 0.60, 1.0), (0.43, 0.29, 1.0)),
-             'actions': ((0.30, 0.90, 0.64), (0.04, 0.62, 0.43))}
+ACCENT = (0.12, 0.44, 0.88)  # niebieski z ikony aplikacji (#1f6fe0)
+# wszystkie tryby w jednej, niebieskiej rodzinie kolorów (jaśniejszy -> ciemniejszy)
+MODE_GRAD = {'convert': ((0.36, 0.78, 1.0), (0.12, 0.44, 0.88)),   # #5cc8ff -> #1f6fe0
+             'tools': ((0.40, 0.66, 1.0), (0.16, 0.33, 0.86)),     # trochę głębszy
+             'actions': ((0.30, 0.86, 0.96), (0.05, 0.55, 0.80))}  # trochę jaśniejszy, w stronę turkusu
 
 
 def stop(offset, color):
