@@ -38,6 +38,14 @@ EASE = 'cubic-bezier(.22,1,.36,1)'  # płynne „ease-out-quint” dla wszystkic
 
 CSS = """
 :root { --accent-bg-color: @B; --accent-color: @B; --accent-fg-color: white; }
+/* Własne, w pełni kryjące tła: motywy typu WhiteSur robią okna półprzezroczyste (96%), a z rozmyciem
+   (Blur my Shell) przez karty prześwituje to, co leży pod oknem. */
+window.tux-studio { --window-bg-color: #f5f6f8; --view-bg-color: #ffffff; --card-bg-color: #ffffff;
+  --headerbar-bg-color: #f5f6f8; --popover-bg-color: #ffffff; --dialog-bg-color: #f5f6f8;
+  --headerbar-backdrop-color: #f5f6f8; background-color: #f5f6f8; }
+window.tux-studio headerbar { background-color: #f5f6f8; box-shadow: inset 0 -1px alpha(black, .06); }
+window.tux-studio list.boxed-list { background-color: var(--card-bg-color); }
+window.tux-studio popover > contents { background-color: var(--popover-bg-color); }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes pop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 alpha(#e5384f, .45); } 70% { box-shadow: 0 0 0 22px alpha(#e5384f, 0); }
@@ -171,6 +179,11 @@ def dark_css():
 button.chip.g-{g} image, .section-dot.g-{g}, .count.g-{g}, .badge.g-{g}, .drop-icon.g-{g} {{ color: {a}; }}
 .section-dot.g-{g}, .count.g-{g}, .badge.g-{g}, .drop-icon.g-{g} {{ background: alpha({a}, .16); }}'''
            for g, (a, b) in PALETTE.items()]
+    css.append('''
+window.tux-studio { --window-bg-color: #17181c; --view-bg-color: #1d1e23; --card-bg-color: #23252b;
+  --headerbar-bg-color: #17181c; --popover-bg-color: #23252b; --dialog-bg-color: #1d1e23;
+  --headerbar-backdrop-color: #17181c; background-color: #17181c; }
+window.tux-studio headerbar { background-color: #17181c; box-shadow: inset 0 -1px alpha(white, .06); }''')
     css.append(f'''
 .local-chip, .kbd, .pill-chip {{ color: {BLUE_A}; background: alpha({BLUE_A}, .14); }}
 button.go:disabled {{ opacity: .3; }}''')
@@ -846,6 +859,7 @@ class StudioWindow(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title='Tux Studio', default_width=1240, default_height=860)
         self.set_size_request(380, 520)
+        self.add_css_class('tux-studio')
         self.files = []
         self.group = 'all'
 
