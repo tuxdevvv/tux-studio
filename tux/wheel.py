@@ -27,7 +27,8 @@ OBJ_PATH = '/io/github/tuxstudio/Wheel/Control'
 IFACE = Gio.DBusNodeInfo.new_for_xml('''<node><interface name="io.github.tuxstudio.Wheel1">
   <method name="Show"><arg type="s" name="mode" direction="in"/></method>
   <method name="SetMode"><arg type="s" name="mode" direction="in"/></method>
-  <method name="Hide"/></interface></node>''').interfaces[0]
+  <method name="Hide"/>
+  <method name="Cancel"/></interface></node>''').interfaces[0]
 
 DEBUG = bool(os.environ.get('TUX_DEBUG'))
 SIZE = 520
@@ -218,7 +219,7 @@ class WheelWidget(Gtk.Widget):
     def _on_motion(self, target, x, y):
         if DEBUG:
             print('motion', int(x), int(y), self.hit(x, y), len(self.items), flush=True)
-        if self.fired >= 0:
+        if self.fired >= 0 or not self.opening:  # koło się zamyka (anulowano) – nie przyjmuj pliku
             return 0
         i = self.hit(x, y)
         self._set_hover(i)
@@ -227,7 +228,7 @@ class WheelWidget(Gtk.Widget):
     def _on_drop(self, target, value, x, y):
         if DEBUG:
             print('drop', int(x), int(y), value, flush=True)
-        i = self.hit(x, y)
+        i = self.hit(x, y) if self.opening else -1
         files = [f.get_path() for f in value.get_files() if f.get_path()] if value else self.files
         if i < 0 or not files:
             self.app.hide_wheel()
@@ -480,6 +481,14 @@ class WheelApp(Adw.Application):
             if self.win.get_visible():
                 self.widget.set_mode(params.unpack()[0])
                 self.widget.queue_draw()
+        elif method == 'Cancel':
+            # puszczono Shift/Ctrl/Alt w trakcie przeciągania: zamknij od razu, upuszczenie już nic nie zrobi
+            if self.hide_pending:
+                GLib.source_remove(self.hide_pending)
+                self.hide_pending = 0
+            if self.widget.fired < 0:
+                self.widget._set_hover(-1)
+                self.hide_wheel()
         elif method == 'Hide':
             # krótka zwłoka: zdarzenie upuszczenia może przyjść chwilę po puszczeniu przycisku
             if not self.hide_pending:

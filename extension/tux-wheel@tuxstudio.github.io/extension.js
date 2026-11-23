@@ -1,4 +1,4 @@
-// Tux Wheel – wykrywa "przeciągam plik + stuknięcie klawisza" i przywołuje koło pod kursorem.
+// Tux Wheel – wykrywa "przeciągam plik + trzymam Shift/Ctrl/Alt" i pokazuje koło pod kursorem (puszczenie klawisza = anuluj).
 // Zwykła aplikacja na Waylandzie nie widzi klawiatury w trakcie przeciągania; powłoka GNOME widzi.
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
@@ -77,19 +77,34 @@ export default class TuxWheelExtension extends Extension {
         this._down = down;
         const moved = down && Math.hypot(x - this._startX, y - this._startY) > MIN_MOVE;
 
+        // Koło jest otwarte TYLKO póki trzymasz Shift/Ctrl/Alt. Puszczenie klawisza = anulowanie.
+        // this._stack: klawisze trybów w kolejności wciśnięcia (ostatni wygrywa).
+        this._stack ??= [];
         for (const [mask, mode] of KEYS) {
             const held = (mods & mask) !== 0;
-            // zbocze narastające klawisza w trakcie przeciągania (klawisz wciśnięty już przy kliknięciu się nie liczy)
-            if (held && !this._prev.get(mask) && moved) {
-                if (!this._open) {
-                    this._open = true;
-                    this._pending = {x, y, until: Date.now() + 1500};
-                    this._call('Show', mode);
-                } else {
-                    this._call('SetMode', mode);
-                }
-            }
+            const was = this._prev.get(mask);
+            // wciśnięty w trakcie przeciągania (klawisz trzymany już przy kliknięciu się nie liczy)
+            if (held && !was && moved)
+                this._stack.push(mode);
+            if (!held)
+                this._stack = this._stack.filter(m => m !== mode);
             this._prev.set(mask, held);
+        }
+        if (!down)
+            this._stack = [];
+        const want = this._stack.at(-1) ?? null;
+        if (down && want && !this._open) {
+            this._open = true;
+            this._mode = want;
+            this._pending = {x, y, until: Date.now() + 1500};
+            this._call('Show', want);
+        } else if (this._open && down && !want) {
+            this._open = false;           // puszczono klawisz w trakcie przeciągania → zamknij od razu
+            this._pending = null;
+            this._call('Cancel');
+        } else if (this._open && want && want !== this._mode) {
+            this._mode = want;
+            this._call('SetMode', want);
         }
         if (this._pending)
             this._placeExisting();

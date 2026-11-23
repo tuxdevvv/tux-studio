@@ -23,7 +23,12 @@ APP_ID = 'io.github.tuxstudio.Studio'
 # jeden kolor wiodący: niebieski z tła ikony aplikacji (jaśniejszy, ciemniejszy)
 BLUE_A, BLUE_B = '#5cc8ff', '#1f6fe0'
 GROUPS = ('all', 'pdf', 'convert', 'video', 'audio', 'image', 'doc', 'archive')
-PALETTE = {g: (BLUE_A, BLUE_B) for g in GROUPS}
+# kolory kategorii: stonowane, dobrane do niebieskiego koloru wiodącego (jaśniejszy, ciemniejszy)
+CAT_COLORS = {
+    'pdf': ('#ff8a80', '#e5484d'), 'convert': ('#ffc069', '#f08c00'), 'video': ('#b197fc', '#7048e8'),
+    'audio': ('#faa2c1', '#d6336c'), 'image': ('#63e6be', '#0ca678'), 'doc': ('#74c0fc', '#1c7ed6'),
+    'archive': ('#ffd43b', '#e67700')}
+PALETTE = {'all': (BLUE_A, BLUE_B), **CAT_COLORS}
 CAT_GROUP = {'pdf': 'pdf', 'video': 'video', 'audio': 'audio', 'image': 'image', 'doc': 'doc', 'sheet': 'doc',
              'slides': 'doc', 'subs': 'video', 'archive': 'archive'}
 FEATURED = ['p-compress', 'p-merge', 'v-convert', 'i-compress', 'to-word', 'i-edit']
@@ -157,8 +162,39 @@ headerbar entry:focus-within { box-shadow: 0 0 0 3px alpha(@B, .25); }
 """.replace('@A', BLUE_A).replace('@B', BLUE_B).replace('@E', EASE)
 
 
+def dark_css():
+    """Dodatki dla ciemnego motywu: akcenty w jaśniejszym odcieniu, żeby nie ginęły na ciemnym tle."""
+    css = [f'''
+button.chip.g-{g} image, .section-dot.g-{g}, .count.g-{g}, .badge.g-{g}, .drop-icon.g-{g} {{ color: {a}; }}
+.section-dot.g-{g}, .count.g-{g}, .badge.g-{g}, .drop-icon.g-{g} {{ background: alpha({a}, .16); }}'''
+           for g, (a, b) in PALETTE.items()]
+    css.append(f'''
+.local-chip, .kbd, .pill-chip {{ color: {BLUE_A}; background: alpha({BLUE_A}, .14); }}
+button.go:disabled {{ opacity: .3; }}''')
+    return ''.join(css)
+
+
 def palette_css():
-    return CSS
+    css = [CSS]
+    for g, (a, b) in PALETTE.items():
+        css.append(f'''
+.bubble.g-{g}, .feature.g-{g} .ficon {{ background: linear-gradient(135deg, {a}, {b});
+  box-shadow: 0 8px 16px -8px alpha({b}, .8); }}
+button.chip.g-{g} image, .section-dot.g-{g}, .count.g-{g}, .badge.g-{g}, .drop-icon.g-{g} {{ color: {b}; }}
+.section-dot.g-{g}, .count.g-{g}, .badge.g-{g}, .drop-icon.g-{g} {{ background: alpha({b}, .13); }}
+button.tool-card.g-{g}:hover {{ background: mix(var(--card-bg-color), {b}, .045);
+  box-shadow: 0 0 0 1px alpha({b}, .4), 0 18px 34px -18px alpha({b}, .6); }}
+.banner.g-{g} {{ background: linear-gradient(120deg, alpha({a}, .24), alpha({b}, .04) 75%);
+  box-shadow: 0 0 0 1px alpha({b}, .16); }}
+button.dropzone.g-{g} {{ border-color: alpha({b}, .3); }}
+button.dropzone.g-{g}:hover, button.dropzone.g-{g}.drag {{ border-color: {b}; background: alpha({b}, .08); }}
+''')
+        css.append(f'''
+button.feature.g-{g} {{ background: linear-gradient(145deg, alpha({a}, .18), alpha({b}, .04) 70%), var(--card-bg-color);
+  box-shadow: 0 0 0 1px alpha({b}, .14), 0 6px 18px -14px alpha({b}, .5); }}
+button.feature.g-{g}:hover {{ box-shadow: 0 0 0 1px alpha({b}, .45), 0 24px 44px -22px alpha({b}, .75); }}
+''')
+    return ''.join(css)
 
 
 def fold(s):
@@ -220,12 +256,13 @@ class ToolCard(Gtk.Button):
         missing = tool.missing()
         if missing:
             self.add_css_class('disabled')
+        desc = tool.desc if not missing else 'Wymaga dodatku: ' + ', '.join(missing)
         box = Gtk.Box(spacing=14)
         box.append(bubble(tool.icon, tool.group))
         txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, valign=Gtk.Align.CENTER)
         txt.append(label(tool.name, 'title', wrap=True, max_width_chars=18))
-        txt.append(label(tool.desc if not missing else 'Wymaga dodatku: ' + ', '.join(missing), 'desc', wrap=True,
-                         lines=2, ellipsize=Pango.EllipsizeMode.END, max_width_chars=22, width_chars=18))
+        txt.append(label(desc, 'desc', wrap=True, lines=2, ellipsize=Pango.EllipsizeMode.END,
+                         max_width_chars=22, width_chars=18))
         box.append(txt)
         self.set_child(box)
         self.search = fold(f'{tool.name} {tool.desc} {core.CAT_NAMES.get(tool.group, "")}')
@@ -953,7 +990,7 @@ class StudioWindow(Adw.ApplicationWindow):
         b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=14, margin_bottom=14,
                     margin_start=16, margin_end=16)
         b.append(label('Koło Tux – bez otwierania programu', 'heading'))
-        b.append(label('Złap plik myszką w Plikach lub na pulpicie\ni w trakcie przeciągania stuknij:', 'dim-label'))
+        b.append(label('Złap plik myszką w Plikach lub na pulpicie\ni w trakcie przeciągania przytrzymaj:', 'dim-label'))
         for key, what in (('Shift', 'zmień format (PNG, MP3, PDF…)'), ('Ctrl', 'narzędzia (kompresja, obrót…)'),
                           ('Alt', 'akcje (kopiuj, przenieś, kosz…)')):
             r = Gtk.Box(spacing=12)
@@ -961,7 +998,7 @@ class StudioWindow(Adw.ApplicationWindow):
             r.append(k)
             r.append(label(what))
             b.append(r)
-        b.append(label('Upuść plik na wybraną opcję – gotowe.', 'dim-label'))
+        b.append(label('Upuść plik na opcję, wciąż trzymając klawisz.\nPuść klawisz wcześniej = anuluj.', 'dim-label'))
         pop.set_child(b)
         return pop
 
@@ -1051,10 +1088,27 @@ class StudioApp(Adw.Application):
         css.load_from_string(palette_css())
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css,
                                                   Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)  # ponad motyw z ~/.config/gtk-4.0
+        self.dark_css = Gtk.CssProvider()
+        self.dark_css.load_from_string(dark_css())
+        sm = Adw.StyleManager.get_default()
+        sm.connect('notify::dark', lambda *_: self._apply_dark())
+        self._dark_on = False
+        self._apply_dark()
         about = Gio.SimpleAction.new('about', None)
         about.connect('activate', self._about)
         self.add_action(about)
         self.set_accels_for_action('window.close', ['<Ctrl>w', '<Ctrl>q'])
+
+    def _apply_dark(self):
+        dark = Adw.StyleManager.get_default().get_dark()
+        if dark == self._dark_on:
+            return
+        disp = Gdk.Display.get_default()
+        if dark:
+            Gtk.StyleContext.add_provider_for_display(disp, self.dark_css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 2)
+        else:
+            Gtk.StyleContext.remove_provider_for_display(disp, self.dark_css)
+        self._dark_on = dark
 
     def _window(self):
         if not self.win:
@@ -1072,7 +1126,7 @@ class StudioApp(Adw.Application):
     def _about(self, *_):
         Adw.AboutDialog(application_name='Tux Studio', application_icon=APP_ID, version='1.1',
                         comments='Konwerter i narzędzia do plików, które działają lokalnie na Twoim Linuksie.\n'
-                                 'Koło Tux: przeciągnij plik i stuknij Shift, Ctrl lub Alt.',
+                                 'Koło Tux: przeciągnij plik i przytrzymaj Shift, Ctrl lub Alt.',
                         license_type=Gtk.License.GPL_3_0,
                         debug_info='Ikona inspirowana pingwinem Tux, którego stworzył Larry Ewing (w programie The GIMP).').present(self.win)
 

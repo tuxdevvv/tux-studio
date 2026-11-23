@@ -2,7 +2,7 @@
 
 Linuksowy odpowiednik Tangerine (macOS) + funkcje iLovePDF i 123apps. Wszystko działa lokalnie.
 
-- **Tux Wheel**: przeciągasz plik, stukasz **Shift** (konwersja), **Ctrl** (narzędzia) lub **Alt** (akcje),
+- **Tux Wheel**: przeciągasz plik, przytrzymujesz **Shift** (konwersja), **Ctrl** (narzędzia) lub **Alt** (akcje),
   pod kursorem pojawia się koło, upuszczasz plik na wybraną opcję.
 - **Tux Studio**: okno z 75 narzędziami (m.in. edytor zdjęć z podglądem na żywo, zaczernianie danych w PDF, dyktafon, nagrywanie ekranu) (PDF, wideo, audio, obrazy, dokumenty, archiwa). Uruchamiasz je z menu aplikacji.
 
