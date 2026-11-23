@@ -46,6 +46,17 @@ window.tux-studio { --window-bg-color: #f5f6f8; --view-bg-color: #ffffff; --card
 window.tux-studio headerbar { background-color: #f5f6f8; box-shadow: inset 0 -1px alpha(black, .06); }
 window.tux-studio list.boxed-list { background-color: var(--card-bg-color); }
 window.tux-studio popover > contents { background-color: var(--popover-bg-color); }
+/* motywy (np. WhiteSur) dodają polom siatki własne tło z prawie ostrymi rogami, a przyciskom ramkę 1 px –
+   za zaokrągloną kartą widać wtedy jaśniejszy prostokąt i ciemny pasek przy obwódce */
+window.tux-studio flowbox > flowboxchild, window.tux-studio flowbox > flowboxchild:hover,
+window.tux-studio flowbox > flowboxchild:selected, window.tux-studio flowbox > flowboxchild:focus,
+window.tux-studio flowbox > flowboxchild:active {
+  background: none; box-shadow: none; outline: none; border: none; padding: 0; border-radius: 0; }
+window.tux-studio button.tool-card, window.tux-studio button.feature, window.tux-studio button.chip,
+window.tux-studio button.go, window.tux-studio button.hero-btn, window.tux-studio button.hero-ghost,
+window.tux-studio menubutton.hero-ghost > button, window.tux-studio button.theme-btn,
+window.tux-studio button.start-btn, window.tux-studio button.rec-btn {
+  border: none; background-clip: border-box; outline-offset: 2px; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes pop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 alpha(#e5384f, .45); } 70% { box-shadow: 0 0 0 22px alpha(#e5384f, 0); }
