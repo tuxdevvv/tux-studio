@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cc8ff"/><stop offset="1" stop-color="#1f6fe0"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2d38"/><stop offset="1" stop-color="#101118"/></linearGradient></defs>
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cc8ff"/><stop offset="1" stop-color="#1f6fe0"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2d38"/><stop offset="1" stop-color="#101118"/></linearGradient><linearGradient id="fed" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6fbcf0"/><stop offset="1" stop-color="#2f7fca"/></linearGradient><clipPath id="fedc"><circle cx="64" cy="88" r="11"/></clipPath></defs>
   <rect x="8" y="8" width="112" height="112" rx="30" fill="url(#bg)"/>
   <!-- pingwin za laptopem -->
   <ellipse cx="64" cy="74" rx="25" ry="28" fill="url(#b)"/>
@@ -12,10 +12,14 @@
   <path d="M30 70 H98 L94 102 H34 Z" fill="#d9dde6"/>
   <path d="M30 70 H98 L97 76 H31 Z" fill="#eef1f6"/>
   <rect x="20" y="102" width="88" height="7" rx="3.5" fill="#b9bfcc"/>
-  <!-- logo w stylu Fedory: niebieskie kółko z białym "f" -->
-  <circle cx="64" cy="88" r="10" fill="#51a2da"/>
-  <path d="M60.5 97.5 V86.5 Q60.5 81.5 65.5 81.5 Q69 81.5 69 84.5" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/>
-  <path d="M57 88 H66" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/>
+  <!-- logo w stylu Fedory: gładkie niebieskie kółko z białym "f" -->
+  <circle cx="64" cy="89" r="11" fill="#000" opacity=".08"/>
+  <circle cx="64" cy="88" r="11" fill="url(#fed)"/>
+  <circle cx="64" cy="88" r="10.4" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="1"/>
+  <g clip-path="url(#fedc)" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M62.3 101 V87.6 C62.3 83.6 64.4 81.6 67.2 81.6 C68.6 81.6 69.6 82.1 70.3 82.9"/>
+    <path d="M58.4 88.4 H66.2"/>
+  </g>
   <!-- skrzydła na klawiaturze -->
   <ellipse cx="38" cy="100" rx="9" ry="4" fill="#1b1c24"/><ellipse cx="90" cy="100" rx="9" ry="4" fill="#1b1c24"/>
 </svg>
