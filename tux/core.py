@@ -1342,6 +1342,42 @@ def _p_gray(p, o, c):
     return [out]
 
 
+def _ranges(nums):
+    """[1, 2, 3, 7] -> '1-3, 7' (gotowe do wpisania w oknie drukowania)."""
+    parts, i = [], 0
+    while i < len(nums):
+        j = i
+        while j + 1 < len(nums) and nums[j + 1] == nums[j] + 1:
+            j += 1
+        parts.append(str(nums[i]) if i == j else f'{nums[i]}-{nums[j]}')
+        i = j + 1
+    return ', '.join(parts)
+
+
+def _color_pages(c, src):
+    """Lista numerów stron z kolorem (gs inkcov: pokrycie C, M, Y, K na stronę)."""
+    out = c.run(['gs', '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-sDEVICE=inkcov', '-o', '-', src])
+    rows = [ln.split()[:3] for ln in out.splitlines() if ln.rstrip().endswith('OK')]
+    # próg 0,01%: szare JPG-i dają śladowe C/M/Y, a już malutkie kolorowe logo jest powyżej
+    return len(rows), [i for i, cmy in enumerate(rows, 1) if sum(map(float, cmy)) > 0.0001]
+
+
+@tool('p-colorcount', 'Policz strony kolorowe', 'Ile stron w kolorze, a ile czarno-białych (do wyceny druku).',
+      'document-print-symbolic', 'print', P)
+def _p_colorcount(p, o, c):
+    n, col = _color_pages(c, p)
+    if not n:
+        raise ToolError('Nie udało się odczytać stron PDF')
+    bw = [i for i in range(1, n + 1) if i not in set(col)]
+    out = c.out(p, 'txt', ' (strony kolorowe)')
+    with open(out, 'w') as f:
+        f.write(f'{os.path.basename(p)}\n\nWszystkich stron: {n}\n'
+                f'Kolorowe: {len(col)}\nCzarno-białe: {len(bw)}\n\n'
+                f'Strony kolorowe: {_ranges(col) or "brak"}\n'
+                f'Strony czarno-białe: {_ranges(bw) or "brak"}\n')
+    return [out]
+
+
 def _conv_tool(id, name, desc, icon, accepts, fmt, wheel=False):
     tool(id, name, desc, icon, 'convert', accepts)(lambda p, o, c: convert(p, fmt, c))
 

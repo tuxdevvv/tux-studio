@@ -7,6 +7,7 @@ from tux import core
 assert core.parse_ranges('1-3, 5, 8-', 9) == [1, 2, 3, 5, 8, 9]
 assert core.parse_ranges('', 3) == [1, 2, 3]
 assert core._atempo(4) == 'atempo=2.0,atempo=2.0'
+assert core._ranges([1, 2, 3, 7, 9, 10]) == '1-3, 7, 9-10' and core._ranges([]) == ''
 assert core.category('a.JPG') == 'image' and core.common_category(['a.png', 'b.mp3']) == 'mixed'
 
 D = tempfile.mkdtemp(prefix='tux-test-')
