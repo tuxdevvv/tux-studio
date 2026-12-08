@@ -18,9 +18,9 @@ Linuksowy odpowiednik Tangerine (macOS) + funkcje iLovePDF i 123apps. Wszystko d
 Dlaczego rozszerzenie? Na Waylandzie zwykła aplikacja nie widzi klawiatury w trakcie przeciągania z innego programu. Powłoka GNOME widzi.
 
 ## Testy
-- `python3 tests/test_core.py`: każda konwersja i każde narzędzie na wygenerowanych próbkach (121/121).
+- `python3 tests/test_core.py`: każda konwersja i każde narzędzie na wygenerowanych próbkach (122/122).
 - `python3 tests/test_options.py [--szybko]`: każde narzędzie z KAŻDĄ wartością każdej opcji, na plikach
-  z trudnymi nazwami (spacje, polskie znaki, apostrof, myślnik na początku) (304/304).
+  z trudnymi nazwami (spacje, polskie znaki, apostrof, myślnik na początku) (230/230 w trybie --szybko).
 - `dbus-run-session -- python3 tools/e2e_inner.py <katalog-z-foto.jpg> [ffe1|ffe3|ffe9] [hold|cancel]`: pełny test
   przeciągania w niewidocznej sesji GNOME (headless, osobny XDG_RUNTIME_DIR, ustawienia w pamięci).
   `hold` = trzymam klawisz do upuszczenia (ma zadziałać), `cancel` = puszczam wcześniej, `center` = upuszczam
@@ -45,6 +45,10 @@ Testowa sesja GNOME **musi** mieć własny XDG_RUNTIME_DIR. Inaczej zostawia
 ## Nowe narzędzia (23.11.2026)
 - **Zmień nazwy plików** (kategoria Pliki): numery, data zdjęcia/filmu (EXIF, UTC→lokalny), zamiana tekstu,
   wielkość liter; podgląd nowych nazw na liście, zmiana w dwóch etapach (A↔B bez nadpisania), „Cofnij”.
+- **Policz strony kolorowe** (kategoria Druk, 08.12): wynik tylko w oknie, bez pliku (`report=True`: narzędzie zwraca
+  słowniki zamiast plików, Studio rysuje je w `_finished_report`). Miara: `gs -sDEVICE=inkcov`, średnie pokrycie C/M/Y
+  w %. Grupy w `COLOR_TIERS`: czarno-białe (<0,003%), mało koloru (do 25%), dużo koloru (ponad 25%). Niebieskie linki
+  liczą się jako kolor, bo drukarka drukuje je w kolorze. Przy każdej grupie numery stron do skopiowania.
 - **Wydruk w wymiarze** (kategoria Druk, podgląd kartki na żywo, linie: przerywana ramka / znaczniki drukarskie): zdjęcie lub obraz z PDF w dokładnych cm na A4/A5/Letter (cairo, 300 dpi),
   układy: jeden na stronę / obok siebie / cała strona kopii; automatyczna orientacja; linie cięcia.
 
