@@ -421,7 +421,7 @@ class Tool:
     def __init__(self, id, name, desc, icon, group, accepts, fn, opts=(), multi=False, min_files=1,
                  needs=(), wheel=False, short=None, install='', preview=False, page=None, names=None,
                  inplace=False, note='', report=False):
-        self.report = report    # wynik to raport .txt: Studio pokazuje jego treść w oknie
+        self.report = report    # wynik to raport (słowniki, nie pliki): Studio pokazuje go w oknie
         self.names = names      # f(pliki, opcje) -> nowe nazwy (podgląd w Studio, np. zmiana nazw)
         self.inplace = inplace  # działa na oryginałach (bez wyboru folderu zapisu), Studio daje „Cofnij”
         self.note = note        # krótka wskazówka pod przyciskiem startu
@@ -1356,28 +1356,34 @@ def _ranges(nums):
 
 
 def _color_pages(c, src):
-    """Lista numerów stron z kolorem (gs inkcov: pokrycie C, M, Y, K na stronę)."""
+    """Pokrycie kolorem każdej strony w % (gs inkcov: średnia z C, M, Y – jak „pokrycie” w drukarniach)."""
     out = c.run(['gs', '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-sDEVICE=inkcov', '-o', '-', src])
-    rows = [ln.split()[:3] for ln in out.splitlines() if ln.rstrip().endswith('OK')]
-    # próg 0,01%: szare JPG-i dają śladowe C/M/Y, a już malutkie kolorowe logo jest powyżej
-    return len(rows), [i for i, cmy in enumerate(rows, 1) if sum(map(float, cmy)) > 0.0001]
+    return [sum(map(float, ln.split()[:3])) * 100 / 3 for ln in out.splitlines() if ln.rstrip().endswith('OK')]
 
 
-@tool('p-colorcount', 'Policz strony kolorowe', 'Ile stron w kolorze, a ile czarno-białych (do wyceny druku).',
+# (nazwa, przykłady, górna granica pokrycia kolorem w %); poniżej 0,003% = ślady z szarych zdjęć, czyli czarno-biała
+COLOR_TIERS = [('Czarno-białe', 'bez koloru', 0.003),
+               ('Odrobina koloru', 'linki, małe tabelki, logo · do 5% kartki', 5),
+               ('Średnio koloru', 'wykresy, mniejsze zdjęcia · 5–25% kartki', 25),
+               ('Dużo koloru', 'duże zdjęcia, grafiki na całą stronę · ponad 25%', float('inf'))]
+
+
+def color_tiers(cover):
+    """[pokrycie strony 1, 2, …] -> [(nazwa, przykłady, [numery stron])] wg COLOR_TIERS."""
+    groups = [(name, ex, []) for name, ex, _ in COLOR_TIERS]
+    for i, v in enumerate(cover, 1):
+        next(g for g, (_n, _e, top) in zip(groups, COLOR_TIERS) if v < top)[2].append(i)
+    return groups
+
+
+@tool('p-colorcount', 'Policz strony kolorowe', 'Ile stron czarno-białych, a ile z małą i dużą ilością koloru.',
       'document-print-symbolic', 'print', P, report=True,
-      note='Niebieskie linki i przypisy też liczą się jako kolor – drukarka wydrukuje je w kolorze.')
+      note='Niebieskie linki i przypisy też są kolorem – drukarka wydrukuje je w kolorze.')
 def _p_colorcount(p, o, c):
-    n, col = _color_pages(c, p)
-    if not n:
+    cover = _color_pages(c, p)
+    if not cover:
         raise ToolError('Nie udało się odczytać stron PDF')
-    bw = [i for i in range(1, n + 1) if i not in set(col)]
-    out = c.out(p, 'txt', ' (strony kolorowe)')
-    with open(out, 'w') as f:
-        f.write(f'{os.path.basename(p)}\n\nWszystkich stron: {n}\n'
-                f'Kolorowe: {len(col)}\nCzarno-białe: {len(bw)}\n\n'
-                f'Strony kolorowe: {_ranges(col) or "brak"}\n'
-                f'Strony czarno-białe: {_ranges(bw) or "brak"}\n')
-    return [out]
+    return [{'file': p, 'pages': len(cover), 'groups': color_tiers(cover)}]
 
 
 def _conv_tool(id, name, desc, icon, accepts, fmt, wheel=False):

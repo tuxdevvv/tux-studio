@@ -440,7 +440,7 @@ class ToolPage(Adw.NavigationPage):
             self._update_visibility()
             panel.append(lb)
         olb = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
-        if not tool.inplace:
+        if not (tool.inplace or tool.report):
             panel.append(label('Zapis', 'panel-title'))
         olb.add_css_class('boxed-list')
         self.out_row = Adw.ActionRow(title='Zapisz wyniki', subtitle='Obok oryginalnych plików')
@@ -451,9 +451,10 @@ class ToolPage(Adw.NavigationPage):
         self.out_row.add_suffix(ob)
         self.outdir = None
         olb.append(self.out_row)
-        if not tool.inplace:
+        if not (tool.inplace or tool.report):
             panel.append(olb)
-        right.append(panel)
+        if tool.opts or not (tool.inplace or tool.report):
+            right.append(panel)
 
         self.start = Gtk.Button(child=Adw.ButtonContent(icon_name='media-playback-start-symbolic',
                                                         label=tool.name))
@@ -492,7 +493,6 @@ class ToolPage(Adw.NavigationPage):
         rt.append(label('Gotowe!', 'result-title'))
         self.res_sub = label('', 'dim-label')
         self.res_sub.set_wrap(True)
-        self.res_sub.set_selectable(True)
         rt.append(self.res_sub)
         rh.append(rt)
         rc.append(rh)
@@ -871,13 +871,13 @@ class ToolPage(Adw.NavigationPage):
             return False
         if self.tool.inplace:
             return self._finished_inplace(outs)
+        if self.tool.report:
+            return self._finished_report(outs)
         self.res_list.remove_all()
         before = sum(file_size(f) for f in self.files)
         after = sum(file_size(o) for o in outs)
         sub = f'Zapisano {core.plural_files(len(outs))}'
-        if self.tool.report:  # raport: treść zamiast „x% mniej”
-            sub = '\n\n'.join(open(o).read().split('\n\n', 1)[1].strip() for o in outs)
-        elif before and after and after < before * 0.97:
+        if before and after and after < before * 0.97:
             sub += f' · {int(100 - after * 100 / before)}% mniej ({human_size(before)} → {human_size(after)})'
         self.res_sub.set_label(sub)
         for o in outs:
@@ -896,6 +896,34 @@ class ToolPage(Adw.NavigationPage):
         self.res_rev.set_reveal_child(True)
         return False
 
+
+    def _finished_report(self, reports):
+        """Raport (np. strony kolorowe): wiersze z liczbą stron i numerami do skopiowania."""
+        self.res_list.remove_all()
+        self.res_sub.set_label('  ·  '.join(f'{os.path.basename(r["file"])}: {r["pages"]} stron' for r in reports))
+        for r in reports:
+            if len(reports) > 1:
+                head = Adw.ActionRow(title=GLib.markup_escape_text(os.path.basename(r['file'])))
+                head.add_css_class('property')
+                self.res_list.append(head)
+            for name, ex, pages in r['groups']:
+                rng = core._ranges(pages)
+                row = Adw.ActionRow(title=f'{name}  <span alpha="60%">{GLib.markup_escape_text(ex)}</span>',
+                                    subtitle=f'Strony: {rng}' if rng else 'brak', subtitle_selectable=True)
+                row.set_subtitle_lines(0)
+                n = Gtk.Label(label=str(len(pages)), valign=Gtk.Align.CENTER)
+                n.add_css_class('title-2')
+                if not pages:
+                    n.add_css_class('dim-label')
+                row.add_suffix(n)
+                cp = Gtk.Button(icon_name='edit-copy-symbolic', valign=Gtk.Align.CENTER, sensitive=bool(pages),
+                                tooltip_text='Kopiuj numery stron (do okna drukowania)')
+                cp.add_css_class('flat')
+                cp.connect('clicked', lambda _b, t=rng: (self.get_clipboard().set(t), self.win.toast('Skopiowano numery stron')))
+                row.add_suffix(cp)
+                self.res_list.append(row)
+        self.res_rev.set_reveal_child(True)
+        return False
 
     def _finished_inplace(self, outs):
         """Zmiana nazw: lista plików pokazuje nowe nazwy, toast z „Cofnij”."""

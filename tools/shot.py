@@ -37,6 +37,6 @@ def go(a):
         W, H = w.get_width(), w.get_height(); p.snapshot(sn, W, H)
         tex = w.get_renderer().render_texture(sn.to_node(), Graphene.Rect().init(0, 0, W, H))
         tex.save_to_png(out); a.quit()
-    GLib.timeout_add(3200, snap)
+    GLib.timeout_add(int(os.environ.get("SHOT_MS", 3200)), snap)
 app.connect('activate', go)
 app.register(None); app.activate(); app.run([])

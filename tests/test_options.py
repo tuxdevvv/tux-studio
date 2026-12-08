@@ -83,7 +83,7 @@ def variants(t):
 
 fails, n, t0 = [], 0, time.time()
 for t in core.TOOLS.values():
-    if t.page or t.missing():
+    if t.page or t.report or t.missing():  # raport (bez pliku) sprawdza test_core
         continue
     if FAST and t.group == 'video':
         continue
