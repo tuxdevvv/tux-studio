@@ -1363,8 +1363,7 @@ def _color_pages(c, src):
 
 # (nazwa, przykłady, górna granica pokrycia kolorem w %); poniżej 0,003% = ślady z szarych zdjęć, czyli czarno-biała
 COLOR_TIERS = [('Czarno-białe', 'bez koloru', 0.003),
-               ('Odrobina koloru', 'linki, małe tabelki, logo · do 5% kartki', 5),
-               ('Średnio koloru', 'wykresy, mniejsze zdjęcia · 5–25% kartki', 25),
+               ('Mało koloru', 'linki, tabelki, wykresy, mniejsze zdjęcia · do 25% kartki', 25),
                ('Dużo koloru', 'duże zdjęcia, grafiki na całą stronę · ponad 25%', float('inf'))]
 
 

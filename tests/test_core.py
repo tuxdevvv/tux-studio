@@ -8,7 +8,7 @@ assert core.parse_ranges('1-3, 5, 8-', 9) == [1, 2, 3, 5, 8, 9]
 assert core.parse_ranges('', 3) == [1, 2, 3]
 assert core._atempo(4) == 'atempo=2.0,atempo=2.0'
 assert core._ranges([1, 2, 3, 7, 9, 10]) == '1-3, 7, 9-10' and core._ranges([]) == ''
-assert [len(g[2]) for g in core.color_tiers([0, 0.001, 0.3, 5, 24.9, 25, 90])] == [2, 1, 2, 2]
+assert [len(g[2]) for g in core.color_tiers([0, 0.001, 0.3, 5, 24.9, 25, 90])] == [2, 3, 2]
 assert core.category('a.JPG') == 'image' and core.common_category(['a.png', 'b.mp3']) == 'mixed'
 
 D = tempfile.mkdtemp(prefix='tux-test-')
