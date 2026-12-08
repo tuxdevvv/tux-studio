@@ -420,7 +420,8 @@ class Opt:
 class Tool:
     def __init__(self, id, name, desc, icon, group, accepts, fn, opts=(), multi=False, min_files=1,
                  needs=(), wheel=False, short=None, install='', preview=False, page=None, names=None,
-                 inplace=False, note=''):
+                 inplace=False, note='', report=False):
+        self.report = report    # wynik to raport .txt: Studio pokazuje jego treść w oknie
         self.names = names      # f(pliki, opcje) -> nowe nazwy (podgląd w Studio, np. zmiana nazw)
         self.inplace = inplace  # działa na oryginałach (bez wyboru folderu zapisu), Studio daje „Cofnij”
         self.note = note        # krótka wskazówka pod przyciskiem startu
@@ -1363,7 +1364,8 @@ def _color_pages(c, src):
 
 
 @tool('p-colorcount', 'Policz strony kolorowe', 'Ile stron w kolorze, a ile czarno-białych (do wyceny druku).',
-      'document-print-symbolic', 'print', P)
+      'document-print-symbolic', 'print', P, report=True,
+      note='Niebieskie linki i przypisy też liczą się jako kolor – drukarka wydrukuje je w kolorze.')
 def _p_colorcount(p, o, c):
     n, col = _color_pages(c, p)
     if not n:

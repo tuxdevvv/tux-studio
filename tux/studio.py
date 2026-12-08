@@ -484,13 +484,15 @@ class ToolPage(Adw.NavigationPage):
         rc = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
         rc.add_css_class('result-card')
         rh = Gtk.Box(spacing=14)
-        ok = Gtk.Image(icon_name='object-select-symbolic', pixel_size=26)
+        ok = Gtk.Image(icon_name='object-select-symbolic', pixel_size=26, valign=Gtk.Align.START)
         ok.set_size_request(52, 52)
         ok.add_css_class('ok-circle')
         rh.append(ok)
         rt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
         rt.append(label('Gotowe!', 'result-title'))
         self.res_sub = label('', 'dim-label')
+        self.res_sub.set_wrap(True)
+        self.res_sub.set_selectable(True)
         rt.append(self.res_sub)
         rh.append(rt)
         rc.append(rh)
@@ -873,7 +875,9 @@ class ToolPage(Adw.NavigationPage):
         before = sum(file_size(f) for f in self.files)
         after = sum(file_size(o) for o in outs)
         sub = f'Zapisano {core.plural_files(len(outs))}'
-        if before and after and after < before * 0.97:
+        if self.tool.report:  # raport: treść zamiast „x% mniej”
+            sub = '\n\n'.join(open(o).read().split('\n\n', 1)[1].strip() for o in outs)
+        elif before and after and after < before * 0.97:
             sub += f' · {int(100 - after * 100 / before)}% mniej ({human_size(before)} → {human_size(after)})'
         self.res_sub.set_label(sub)
         for o in outs:
