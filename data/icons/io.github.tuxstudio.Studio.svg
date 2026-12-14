@@ -12,13 +12,13 @@
   <path d="M30 70 H98 L94 102 H34 Z" fill="#d9dde6"/>
   <path d="M30 70 H98 L97 76 H31 Z" fill="#eef1f6"/>
   <rect x="20" y="102" width="88" height="7" rx="3.5" fill="#b9bfcc"/>
-  <!-- logo w stylu Fedory: gładkie niebieskie kółko z białym "f" -->
+  <!-- znak Tux Studio: niebieskie kółko z białym "T" -->
   <circle cx="64" cy="89" r="11" fill="#000" opacity=".08"/>
   <circle cx="64" cy="88" r="11" fill="url(#fed)"/>
   <circle cx="64" cy="88" r="10.4" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="1"/>
   <g clip-path="url(#fedc)" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M62.3 101 V87.6 C62.3 83.6 64.4 81.6 67.2 81.6 C68.6 81.6 69.6 82.1 70.3 82.9"/>
-    <path d="M58.4 88.4 H66.2"/>
+    <path d="M59 83.5 H69"/>
+    <path d="M64 83.5 V93.5"/>
   </g>
   <!-- skrzydła na klawiaturze -->
   <ellipse cx="38" cy="100" rx="9" ry="4" fill="#1b1c24"/><ellipse cx="90" cy="100" rx="9" ry="4" fill="#1b1c24"/>

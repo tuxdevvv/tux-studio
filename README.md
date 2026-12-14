@@ -23,3 +23,6 @@ cd ~/VibeCode/tux-studio && git pull && ./install.sh
 
 ## Testy
 `python3 tests/test_core.py`. Więcej szczegółów w [PROJEKT.md](PROJEKT.md).
+
+## Licencja
+[MIT](LICENSE)
