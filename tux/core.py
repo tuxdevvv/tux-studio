@@ -3,7 +3,6 @@
 Każde narzędzie to zwykła funkcja (plik/pliki, opcje, ctx) -> lista plików wynikowych.
 Działa synchronicznie; UI odpala je w wątku.
 """
-import fcntl
 import os
 import re
 import shutil
@@ -11,6 +10,8 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
+
+from tux import osdep
 
 # ---------------------------------------------------------------- kategorie
 EXT = {}
@@ -115,6 +116,7 @@ class Ctx:
     def run(self, argv, input=None):
         if self.cancelled:
             raise ToolError('Anulowano')
+        argv = [osdep.exe(argv[0]), *argv[1:]]
         self.proc = subprocess.Popen(argv, stdin=subprocess.PIPE if input else subprocess.DEVNULL,
                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                      errors='replace')
@@ -148,7 +150,7 @@ def unique(path):
 
 
 def has(binary):
-    return shutil.which(binary) is not None
+    return osdep.has(binary)
 
 
 def ff(ctx, *args):
@@ -235,9 +237,9 @@ def convert_image(src, fmt, ctx, out=None):
 
 def soffice(ctx, src, spec, ext, infilter=None, out=None):
     tmpd = ctx.tmp('lo-out')
-    profile = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'tux' / 'lo-profile'
+    profile = osdep.cache_dir() / 'lo-profile'
     profile.mkdir(mode=0o700, parents=True, exist_ok=True)  # prywatny profil, nie wspólny /tmp
-    args = ['soffice', f'-env:UserInstallation=file://{profile}', '--headless', '--norestore']
+    args = ['soffice', f'-env:UserInstallation={profile.as_uri()}', '--headless', '--norestore']
     if infilter:
         args.append(f'--infilter={infilter}')
     # LibreOffice nie pozwala dwóm procesom używać jednego profilu (druga konwersja kończy się „kod 1”),
@@ -245,7 +247,7 @@ def soffice(ctx, src, spec, ext, infilter=None, out=None):
     with open(profile / '.tux-lock', 'w') as lock:
         while True:
             try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                osdep.lock_nb(lock)
                 break
             except BlockingIOError:
                 if ctx.cancelled:
@@ -530,10 +532,7 @@ def _atempo(f):
 
 
 def _font():
-    try:
-        return subprocess.run(['fc-match', '-f', '%{file}', 'sans:bold'], capture_output=True, text=True).stdout
-    except Exception:
-        return ''
+    return osdep.ffmpeg_filter_path(osdep.bold_font())
 
 
 # ================================================================ WIDEO
@@ -706,7 +705,8 @@ def _v_merge(paths, o, c):
     out = c.out(paths[0], video_out_ext(paths[0]), ' (połączone)')
     lst = c.tmp('list.txt')
     q = "'\\''"
-    Path(lst).write_text(''.join(f"file '{os.path.abspath(p).replace(chr(39), q)}'\n" for p in paths))
+    Path(lst).write_text(''.join(f"file '{os.path.abspath(p).replace(chr(39), q)}'\n" for p in paths),
+                         encoding='utf-8')
     same = len({(probe(p, 'v'), probe(p, 'v', 'width,height')) for p in paths}) == 1
     if same:
         try:
@@ -977,7 +977,8 @@ def _i_collage(paths, o, c):
 
 
 @tool('i-nobg', 'Usuń tło', 'Wytnij osobę/przedmiot z tła (AI, lokalnie).', 'edit-select-symbolic', 'image', I,
-      needs=['rembg'], install='pip install --user "rembg[cpu,cli]"',
+      needs=['rembg'], install='pip install --user "rembg[cpu,cli]"' if not osdep.WINDOWS else
+      'Na Windows usuwanie tła na razie nie działa (brak rembg dla Pythona z MSYS2)',
       opts=[Opt('model', 'Jakość', default='isnet-general-use',
                 choices=[('isnet-general-use', 'Szybko (kilka sekund)'),
                          ('bria-rmbg', 'Najlepsza (wolno, ~30 s, pobiera 1 GB)')])])
@@ -990,7 +991,7 @@ def _i_nobg(p, o, c):
 
 # ================================================================ PDF
 P = ['pdf']
-QPDF = dict(needs=['qpdf'], install='sudo dnf install qpdf')
+QPDF = dict(needs=['qpdf'], install=osdep.install_hint(['qpdf']))
 
 
 def _pages(src):
@@ -1314,7 +1315,7 @@ def _p_redact(p, o, c):
 
 
 @tool('p-ocr', 'OCR – rozpoznaj tekst', 'Zrób ze skanu PDF z zaznaczalnym tekstem.', 'scanner-symbolic', 'pdf', P,
-      needs=['ocrmypdf'], install='sudo dnf install ocrmypdf tesseract-langpack-pol',
+      needs=['ocrmypdf'], install=osdep.install_hint(['ocrmypdf', 'tesseract-langpack-pol']),
       opts=[Opt('lang', 'Język', default='pol+eng', choices=[('pol+eng', 'Polski + angielski'), ('pol', 'Polski'),
                                                              ('eng', 'Angielski')])])
 def _p_ocr(p, o, c):
@@ -1448,12 +1449,13 @@ def _z_pack(paths, o, c):
 
 
 @tool('a-record', 'Nagraj głos', 'Dyktafon: nagraj mikrofon do MP3/M4A.', 'audio-input-microphone-symbolic',
-      'audio', [], min_files=0, page='recorder', needs=['pw-record'])
+      'audio', [], min_files=0, page='recorder', needs=osdep.recorder_needs())
 def _a_record(p, o, c):
     raise ToolError('To narzędzie działa tylko w Tux Studio')
 
 
-@tool('s-screen', 'Nagraj ekran', 'Nagranie całego ekranu lub fragmentu (wbudowane w GNOME).',
+@tool('s-screen', 'Nagraj ekran',
+      'Nagranie całego ekranu lub fragmentu (wbudowane w ' + ('Windows).' if osdep.WINDOWS else 'GNOME).'),
       'camera-video-symbolic', 'video', [], min_files=0, page='screencast')
 def _s_screen(p, o, c):
     raise ToolError('To narzędzie działa tylko w Tux Studio')

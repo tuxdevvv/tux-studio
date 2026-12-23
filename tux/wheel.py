@@ -21,7 +21,9 @@ from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gsk, Gtk, Pango  # noqa
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tux import core  # noqa: E402
+from tux import osdep  # noqa: E402
 from tux import settings  # noqa: E402
+from tux.osdep import show_in_folder  # noqa: E402
 
 APP_ID = 'io.github.tuxstudio.Wheel'
 OBJ_PATH = '/io/github/tuxstudio/Wheel/Control'
@@ -90,26 +92,11 @@ def shell_clipboard(mime, data):
         subprocess.Popen(['wl-copy', '-t', mime], stdin=subprocess.PIPE).communicate(data.encode())
 
 
-def show_in_folder(paths):
-    uris = [Gio.File.new_for_path(p).get_uri() for p in paths]
-    try:
-        Gio.bus_get_sync(Gio.BusType.SESSION).call(
-            'org.freedesktop.FileManager1', '/org/freedesktop/FileManager1', 'org.freedesktop.FileManager1',
-            'ShowItems', GLib.Variant('(ass)', (uris, '')), None, Gio.DBusCallFlags.NONE, -1, None, None)
-    except GLib.Error:
-        subprocess.Popen(['xdg-open', os.path.dirname(paths[0])])
-
-
 def open_terminal(path):
-    """Terminal w folderze – pierwszy, który jest zainstalowany."""
-    d = path if os.path.isdir(path) else os.path.dirname(path)
-    for cmd in (['ptyxis', '--new-window', '-d', d], ['kgx', f'--working-directory={d}'],
-                ['gnome-terminal', f'--working-directory={d}'], ['konsole', '--workdir', d],
-                ['xdg-terminal-exec', f'--dir={d}'], ['xterm']):
-        if shutil.which(cmd[0]):
-            subprocess.Popen(cmd, cwd=d)
-            return
-    raise core.ToolError('Nie znalazłem żadnego terminala')
+    try:
+        osdep.open_terminal(path)
+    except OSError as e:
+        raise core.ToolError(str(e))
 
 
 def studio_cmd():
