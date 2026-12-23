@@ -18,7 +18,8 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tux import core  # noqa: E402
 from tux import settings  # noqa: E402
-from tux.wheel import show_in_folder  # noqa: E402
+from tux import osdep  # noqa: E402
+from tux.osdep import show_in_folder  # noqa: E402
 
 APP_ID = 'io.github.tuxstudio.Studio'
 
@@ -506,8 +507,9 @@ class ToolPage(Adw.NavigationPage):
     # ----------------------------------------------------------- UI pomocnicze
     def _missing_box(self, missing):
         st = Adw.StatusPage(icon_name='dialog-information-symbolic', title='Brakuje programu',
-                            description='To narzędzie potrzebuje darmowego dodatku. Wklej w terminalu:')
-        cmd = self.tool.install or f'sudo dnf install {" ".join(missing)}'
+                            description='To narzędzie potrzebuje darmowego dodatku.' +
+                            ('' if osdep.WINDOWS else ' Wklej w terminalu:'))
+        cmd = self.tool.install or osdep.install_hint(missing)
         row = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
         lab = Gtk.Label(label=cmd, selectable=True)
         lab.add_css_class('monospace')
@@ -651,14 +653,25 @@ class ToolPage(Adw.NavigationPage):
         return False
 
     def _screencast_box(self):
-        st = Adw.StatusPage(icon_name='camera-video-symbolic', title='Nagrywanie ekranu',
-                            description='GNOME ma wbudowany rejestrator: wybierz cały ekran, okno albo zaznacz '
-                                        'fragment i kliknij czerwony przycisk. Nagranie trafi do '
-                                        '<b>Wideo → Nagrania ekranu</b>.\n\nSkrót: <b>Ctrl + Shift + Alt + R</b>')
+        if osdep.WINDOWS:
+            desc = ('Windows ma wbudowane nagrywanie ekranu w <b>Narzędziu wycinania</b>: wybierz „Nagraj”, '
+                    'zaznacz fragment ekranu i kliknij „Start”. Nagranie trafi do <b>Wideo → Nagrania ekranu</b>.'
+                    '\n\nSkrót: <b>Win + Shift + R</b>')
+        else:
+            desc = ('GNOME ma wbudowany rejestrator: wybierz cały ekran, okno albo zaznacz '
+                    'fragment i kliknij czerwony przycisk. Nagranie trafi do '
+                    '<b>Wideo → Nagrania ekranu</b>.\n\nSkrót: <b>Ctrl + Shift + Alt + R</b>')
+        st = Adw.StatusPage(icon_name='camera-video-symbolic', title='Nagrywanie ekranu', description=desc)
         b = Gtk.Button(label='Zacznij nagrywanie', halign=Gtk.Align.CENTER)
         b.add_css_class('start-btn')
 
         def go(*_):
+            if osdep.WINDOWS:
+                try:
+                    os.startfile('ms-screenclip:?type=recording')
+                except (OSError, AttributeError):
+                    self.win.toast('Wciśnij Win + Shift + R', 6)
+                return
             try:
                 Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(
                     'org.gnome.Shell', '/io/github/tuxstudio/Shell', 'io.github.tuxstudio.Shell1',
@@ -954,7 +967,7 @@ class ToolPage(Adw.NavigationPage):
 
 
 class Recorder(Gtk.Box):
-    """Dyktafon: pw-record do WAV, potem konwersja do wybranego formatu."""
+    """Dyktafon: pw-record (Linux) albo ffmpeg+dshow (Windows) do WAV, potem konwersja do wybranego formatu."""
 
     def __init__(self, win):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=22, margin_top=12)
@@ -981,7 +994,7 @@ class Recorder(Gtk.Box):
         self.ctx = core.Ctx()
         self.wav = self.ctx.tmp('nagranie.wav')
         try:
-            self.proc = subprocess.Popen(['pw-record', '--channels', '1', '--rate', '48000', self.wav])
+            self.proc = osdep.start_recording(self.wav)
         except OSError as e:
             self.win.toast(f'Nie mogę nagrywać: {e}')
             return
@@ -998,8 +1011,7 @@ class Recorder(Gtk.Box):
         return True
 
     def stop(self):
-        self.proc.terminate()
-        self.proc.wait(5)
+        osdep.stop_recording(self.proc)
         self.proc = None
         GLib.source_remove(self.timer)
         self.btn.remove_css_class('recording')
@@ -1113,7 +1125,8 @@ class StudioWindow(Adw.ApplicationWindow):
         self.clear_btn.add_css_class('hero-ghost')
         self.clear_btn.connect('clicked', lambda *_: self.set_files([]))
         btns.append(self.clear_btn)
-        how = Gtk.MenuButton(label='Jak działa koło Tux?')
+        how = Gtk.MenuButton(label='Jak otwierać pliki z Eksploratora?' if osdep.WINDOWS
+                             else 'Jak działa koło Tux?')
         how.add_css_class('hero-ghost')
         how.set_popover(self._wheel_help())
         btns.append(how)
@@ -1214,6 +1227,14 @@ class StudioWindow(Adw.ApplicationWindow):
         pop = Gtk.Popover()
         b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=14, margin_bottom=14,
                     margin_start=16, margin_end=16)
+        if osdep.WINDOWS:  # koło wymaga GNOME; na Windows jest menu „Wyślij do”
+            b.append(label('Tux Studio z menu Eksploratora', 'heading'))
+            b.append(label('Zaznacz pliki, kliknij prawym przyciskiem i wybierz\n'
+                           '<b>Wyślij do → Tux Studio</b> (w Windows 11: „Pokaż więcej opcji”).\n'
+                           'Możesz też przeciągnąć pliki prosto do tego okna.', 'dim-label'))
+            b.get_last_child().set_use_markup(True)
+            pop.set_child(b)
+            return pop
         b.append(label('Koło Tux – bez otwierania programu', 'heading'))
         b.append(label('Złap plik myszką w Plikach lub na pulpicie\ni w trakcie przeciągania przytrzymaj:', 'dim-label'))
         for key, what in (('Shift', 'zmień format (PNG, MP3, PDF…)'), ('Ctrl', 'narzędzia (kompresja, obrót…)'),
@@ -1309,6 +1330,9 @@ class StudioApp(Adw.Application):
 
     def do_startup(self):
         Adw.Application.do_startup(self)
+        # ikona aplikacji prosto z data/icons (na Windows nie ma jej w systemowym motywie ikon)
+        Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(
+            os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data', 'icons'))
         css = Gtk.CssProvider()
         css.load_from_string(palette_css())
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css,
@@ -1367,8 +1391,9 @@ class StudioApp(Adw.Application):
 
     def _about(self, *_):
         Adw.AboutDialog(application_name='Tux Studio', application_icon=APP_ID, version='1.1',
-                        comments='Konwerter i narzędzia do plików, które działają lokalnie na Twoim Linuksie.\n'
-                                 'Koło Tux: przeciągnij plik i przytrzymaj Shift, Ctrl lub Alt.',
+                        comments='Konwerter i narzędzia do plików, które działają lokalnie na Twoim komputerze.' +
+                                 ('' if osdep.WINDOWS else
+                                  '\nKoło Tux: przeciągnij plik i przytrzymaj Shift, Ctrl lub Alt.'),
                         license_type=Gtk.License.GPL_3_0,
                         debug_info='Ikona inspirowana pingwinem Tux, którego stworzył Larry Ewing (w programie The GIMP).').present(self.win)
 
